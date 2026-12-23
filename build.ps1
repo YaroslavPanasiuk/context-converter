@@ -1,5 +1,5 @@
 # Tests, publishes and packages the app. The installer ends up in artifacts\.
-# Needs the .NET 10 SDK and Inno Setup 6.
+# Needs the .NET 10 SDK and Inno Setup 6. The first run downloads FFmpeg (about 105 MB).
 param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -16,6 +16,8 @@ $dotnet = Find-Tool 'The .NET SDK' (@("$env:LOCALAPPDATA\Microsoft\dotnet\dotnet
     Where-Object { $_ -and (Test-Path $_) -and (& $_ --list-sdks) -match '^10\.' })
 $iscc = Find-Tool 'Inno Setup 6' @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+
+& (Join-Path $PSScriptRoot 'tools\get-ffmpeg.ps1')
 
 # The tests are built first, then run while the app is being published.
 if (-not $SkipTests) {

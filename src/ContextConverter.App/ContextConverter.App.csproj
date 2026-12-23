@@ -18,6 +18,12 @@
     <Resource Include="app.ico" />
   </ItemGroup>
 
+  <!-- Fetched by tools\get-ffmpeg.ps1. -->
+  <ItemGroup>
+    <None Include="..\..\artifacts\ffmpeg\*" Exclude="..\..\artifacts\ffmpeg\version.txt"
+          LinkBase="ffmpeg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ContextConverter.Core\ContextConverter.Core.csproj" />
   </ItemGroup>

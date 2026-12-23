@@ -22,7 +22,7 @@ public sealed class JobRow(Job job) : INotifyPropertyChanged
     public string StateText => Job.State switch
     {
         JobState.Waiting => "Waiting",
-        JobState.Running => $"{Job.Progress:P0}",
+        JobState.Running => Job.Progress == 0 ? "Working" : $"{Job.Progress:P0}",
         JobState.Done => "Done",
         JobState.Skipped => "Skipped",
         JobState.Failed => "Failed",
@@ -33,17 +33,35 @@ public sealed class JobRow(Job job) : INotifyPropertyChanged
     public void Refresh() => PropertyChanged?.Invoke(this, new(null));
 }
 
+/// <summary>Settings the window can change while jobs run. Each video reads them as it starts.</summary>
+public sealed class Options
+{
+    private volatile bool _useGraphicsCard = Settings.Load(Settings.DefaultPath).UseGraphicsCard;
+
+    public bool UseGraphicsCard
+    {
+        get => _useGraphicsCard;
+        set { _useGraphicsCard = value; new Settings(value).Save(Settings.DefaultPath); }
+    }
+}
+
 /// <summary>Mirrors the queue on the window's thread.</summary>
 public sealed class QueueViewModel : INotifyPropertyChanged
 {
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
 
-    public QueueViewModel(JobQueue queue) => queue.Observe(job =>
+    public QueueViewModel(JobQueue queue, Options options)
     {
-        var row = new JobRow(job);
-        job.Changed += () => _dispatcher.BeginInvoke(() => { row.Refresh(); Refresh(); });
-        _dispatcher.BeginInvoke(() => { Rows.Add(row); Refresh(); });
-    });
+        Options = options;
+        queue.Observe(job =>
+        {
+            var row = new JobRow(job);
+            job.Changed += () => _dispatcher.BeginInvoke(() => { row.Refresh(); Refresh(); });
+            _dispatcher.BeginInvoke(() => { Rows.Add(row); Refresh(); });
+        });
+    }
+
+    public Options Options { get; }
 
     public ObservableCollection<JobRow> Rows { get; } = [];
 
@@ -60,6 +78,8 @@ public sealed class QueueViewModel : INotifyPropertyChanged
     public string? LastOutput => Rows.LastOrDefault(r => r.Job.OutputPath is not null)?.Job.OutputPath;
     public bool HasOutput => LastOutput is not null;
     public string CloseLabel => IsFinished ? "Close" : "Cancel";
+    public Visibility VideoVisibility =>
+        Rows.Any(r => ConversionActions.IsVideo(r.Job.Action)) ? Visibility.Visible : Visibility.Collapsed;
     public Visibility DetailsVisibility =>
         Rows.Any(r => r.Job.State == JobState.Failed) ? Visibility.Visible : Visibility.Collapsed;
 

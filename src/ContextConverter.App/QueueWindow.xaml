@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <ListBox ItemsSource="{Binding Rows}" BorderThickness="0" Background="Transparent"
@@ -18,7 +19,7 @@
                     <Grid Margin="0,2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="124"/>
                             <ColumnDefinition Width="76"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
@@ -38,7 +39,11 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <DockPanel Grid.Row="1" Margin="0,12,0,0" LastChildFill="True">
+        <CheckBox Grid.Row="1" Margin="0,8,0,0" Content="Use graphics card for video"
+                  IsChecked="{Binding Options.UseGraphicsCard}" Visibility="{Binding VideoVisibility}"
+                  ToolTip="Faster. Turn off for slightly smaller files. Applies to videos that haven't started yet."/>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0" LastChildFill="True">
             <Button DockPanel.Dock="Right" Content="{Binding CloseLabel}" MinWidth="88" IsCancel="True" Click="OnClose"/>
             <Button DockPanel.Dock="Right" Content="Open folder" MinWidth="104" Margin="0,0,8,0"
                     IsEnabled="{Binding HasOutput}" Click="OnOpenFolder"/>

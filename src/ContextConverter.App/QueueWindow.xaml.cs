@@ -14,11 +14,11 @@ public partial class QueueWindow : Window
     private readonly DispatcherTimer _autoClose = new() { Interval = TimeSpan.FromSeconds(1.5) };
     private InstanceChannel? _channel;
 
-    public QueueWindow(JobQueue queue, InstanceChannel? channel)
+    public QueueWindow(JobQueue queue, Options options, InstanceChannel? channel)
     {
         InitializeComponent();
         (_queue, _channel) = (queue, channel);
-        DataContext = _view = new QueueViewModel(queue);
+        DataContext = _view = new QueueViewModel(queue, options);
         _autoClose.Tick += (_, _) => { _autoClose.Stop(); if (_view.IsCleanFinish && _queue.IsIdle) Close(); };
         _view.PropertyChanged += (_, _) =>
         {

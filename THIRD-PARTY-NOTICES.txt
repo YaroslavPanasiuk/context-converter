@@ -2,6 +2,18 @@ Context Converter includes the following open-source software.
 
 
 ==============================================================================
+FFmpeg 9.1, a separate program in the "ffmpeg" folder
+==============================================================================
+
+Licensed under the GNU General Public License, version 3. The full text is in
+ffmpeg\LICENSE.txt. It is an unmodified build by Gyan Doshi that includes x264,
+x265, SVT-AV1, libvpx, Opus and other libraries.
+
+Source code: https://github.com/FFmpeg/FFmpeg/tree/n9.1
+This build and its library versions: https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+
+
+==============================================================================
 Magick.NET and the libraries inside it (ImageMagick, libheif, libwebp and others)
 ==============================================================================
 
