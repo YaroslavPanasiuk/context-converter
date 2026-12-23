@@ -28,9 +28,9 @@
 
 ## Tasks
 
-- [ ] **1. PDF pages and picture decks.** `PdfPages.Render(pdf, folder, progress, ct)`, `PdfPages.CoverPhotoPages(pdf, pictureFor, output)`, `PictureDeck.WritePptx` and `WriteOdp(pictures, output)`. Checked by drawing the results with LibreOffice and PowerPoint.
-- [ ] **2. Images.** `DeckImages.Extract(input, folder)` for PPTX, PPSX, ODP, PDF, PPT and PPS. `OutputWriter.WriteFolderAsync`. Original bytes, slide naming, duplicates once, nothing created when empty.
-- [ ] **3. Engines.** `ISlideEngine` with `PowerPointEngine` and `LibreOfficeEngine`: to PDF, to pictures, and save as PPT or PPTX.
-- [ ] **4. Routes.** `PresentationConverter` follows the spec's table, with notes for lost features, missing fonts and hidden slides.
-- [ ] **5. LibreOffice offer.** Ask, download with progress, check the pinned hash, run the installer.
-- [ ] **6. Package and check** through the real menu, as in stage 2.
+- [x] **1. PDF pages and picture decks.** `PdfPages.Render(pdf, folder, progress, ct)`, `PdfPages.CoverPhotoPages(pdf, pictureFor, output)`, `PictureDeck.WritePptx` and `WriteOdp(pictures, output)`. Checked by drawing the results with LibreOffice and PowerPoint.
+- [x] **2. Images.** `DeckImages.Extract(input, folder)` for PPTX, PPSX, ODP, PDF, PPT and PPS. `OutputWriter.WriteFolderAsync`. Original bytes, slide naming, duplicates once, nothing created when empty.
+- [x] **3. Engines.** `ISlideEngine` with `PowerPointEngine` and `LibreOfficeEngine`: to PDF, to pictures, and save as PPT or PPTX.
+- [x] **4. Routes.** `PresentationConverter` follows the spec's table, with notes for lost features, missing fonts and hidden slides.
+- [x] **5. LibreOffice offer.** Ask, download with progress, check the pinned hash, run the installer.
+- [x] **6. Package and check** through the real menu, as in stage 2.
