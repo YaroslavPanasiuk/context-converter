@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Microsoft.Win32;
 
 namespace ContextConverter.Core.Presentations;
@@ -6,6 +7,9 @@ namespace ContextConverter.Core.Presentations;
 public sealed class LibreOfficeEngine(string program, string profileFolder) : ISlideEngine
 {
     private const string PdfOptions = """:{"UseLosslessCompression":{"type":"boolean","value":"true"},"ReduceImageResolution":{"type":"boolean","value":"false"}}""";
+
+    /// <summary>It gives no sign of progress, so this only catches a copy that will never finish.</summary>
+    private static readonly TimeSpan StuckLimit = TimeSpan.FromMinutes(20);
 
     public bool IsPowerPoint => false;
 
@@ -40,19 +44,56 @@ public sealed class LibreOfficeEngine(string program, string profileFolder) : IS
 
     private async Task<string> ConvertAsync(string input, string folder, string extension, string filter, CancellationToken ct)
     {
-        var (_, error) = await Programs.RunAsync(program,
-            ["-env:UserInstallation=" + new Uri(profileFolder).AbsoluteUri, "--headless", "--norestore", "--convert-to", filter, "--outdir", folder, input],
-            null, ct, "LibreOffice could not be started.");
+        using var turn = await TurnAsync(ct);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(StuckLimit);
+        string error;
+        try
+        {
+            (_, error) = await Programs.RunAsync(program,
+                ["-env:UserInstallation=" + new Uri(profileFolder).AbsoluteUri, "--headless", "--norestore", "--convert-to", filter, "--outdir", folder, input],
+                null, limit.Token, "LibreOffice could not be started.");
+        }
+        catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new ConversionException("LibreOffice stopped responding while converting this file.", e);
+        }
         var output = Path.Combine(folder, Path.GetFileNameWithoutExtension(input) + "." + extension);
         // It reports success even when it could not read the file.
         return File.Exists(output) ? output
             : throw new ConversionException("LibreOffice couldn't open or convert this file.", new InvalidOperationException(error));
     }
 
+    /// <summary>LibreOffice fails if a second copy uses the same profile, so copies of this app take turns.</summary>
+    private async Task<FileStream> TurnAsync(CancellationToken ct)
+    {
+        const int inUse = unchecked((int)0x80070020);
+        Directory.CreateDirectory(profileFolder);
+        while (true)
+        {
+            try { return new FileStream(Path.Combine(profileFolder, "in-use.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None); }
+            catch (IOException e) when (e.HResult == inUse) { await Task.Delay(250, ct); }
+        }
+    }
+
     private static int HiddenSlides(string input)
     {
-        if (Path.GetExtension(input).ToLowerInvariant() is not (".pptx" or ".ppsx")) return 0;
+        var extension = Path.GetExtension(input).ToLowerInvariant();
+        if (extension == ".odp") return HiddenInOdp(input);
+        if (extension is not (".pptx" or ".ppsx")) return 0; // PPT files would need much more reading for this one note
         using var deck = new PptxPackage(input);
         return deck.Slides.Count(s => (string?)deck.Xml(s)?.Root?.Attribute("show") is "0" or "false");
+    }
+
+    private static int HiddenInOdp(string input)
+    {
+        using var zip = OldPowerPointFile.OpenZip(input, "presentation");
+        if (zip.GetEntry("content.xml") is not { } entry) return 0;
+        using var stream = entry.Open();
+        var content = XDocument.Load(stream);
+        string? Value(XElement? e, string name) => e?.Attributes().FirstOrDefault(a => a.Name.LocalName == name)?.Value;
+        var hidden = content.Descendants().Where(e => e.Name.LocalName == "drawing-page-properties" && Value(e, "visibility") == "hidden")
+            .Select(e => Value(e.Parent, "name")).ToHashSet();
+        return content.Descendants().Count(e => e.Name.LocalName == "page" && Value(e, "style-name") is { } style && hidden.Contains(style));
     }
 }

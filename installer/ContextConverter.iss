@@ -35,7 +35,7 @@ WizardStyle=modern
 CloseApplications=yes
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] for your Windows account.%n%nIt adds a "Convert" entry to the right-click menu of image and video files in File Explorer. On Windows 11, the entry is under "Show more options".%n%nUninstalling removes the entries again.
+WelcomeLabel2=This will install [name/ver] for your Windows account.%n%nIt adds a "Convert" entry to the right-click menu of image, video and presentation files in File Explorer. On Windows 11, the entry is under "Show more options".%n%nUninstalling removes the entries again.
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -56,4 +56,5 @@ Filename: "{app}\ContextConverter.exe"; Parameters: "--unregister"; Flags: runhi
 [UninstallDelete]
 Type: files; Name: "{localappdata}\ContextConverter\log.txt"
 Type: files; Name: "{localappdata}\ContextConverter\settings.json"
+Type: filesandordirs; Name: "{localappdata}\ContextConverter\LibreOffice"
 Type: dirifempty; Name: "{localappdata}\ContextConverter"

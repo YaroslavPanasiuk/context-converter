@@ -13,6 +13,7 @@ public sealed class JobRow(Job job) : INotifyPropertyChanged
     public string FileName { get; } = Path.GetFileName(job.Input);
     public string Target { get; } = ConversionActions.IsWidescreen(job.Action)
         ? $"→ 16:9, {ConversionActions.Label(job.Action)}"
+        : job.Action == ActionId.ExtractImages ? "→ images"
         : $"→ {ConversionActions.Label(job.Action)["To ".Length..]}";
 
     public double Progress => Job.Progress;

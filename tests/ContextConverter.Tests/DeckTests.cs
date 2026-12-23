@@ -62,6 +62,20 @@ public sealed class PdfPagesTests : DeckTestBase
     }
 
     [Fact]
+    public async Task Rotated_pages_come_out_upright_and_whole()
+    {
+        // A tall page with its top painted red, marked to be shown turned clockwise: the red belongs on the right.
+        const string paint = "1 0 0 rg 0 300 200 100 re f";
+        File.WriteAllText(Folder.File("turned.pdf"), $"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+            $"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 400]/Rotate 90/Contents 4 0 R>>endobj\n4 0 obj<</Length {paint.Length}>>stream\n{paint}\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+        var picture = Assert.Single(await PdfPages.RenderAsync(Folder.File("turned.pdf"), Folder.Path, new Progress<double>(), default));
+        using var page = new MagickImage(picture);
+        Assert.Equal((3840u, 1920u), (page.Width, page.Height));
+        Assert.True(page.GetPixels().GetPixel(3700, 960).ToColor()!.G == 0);
+        Assert.True(page.GetPixels().GetPixel(100, 960).ToColor()!.G > 0);
+    }
+
+    [Fact]
     public async Task Photo_pages_get_the_better_picture_and_keep_their_text()
     {
         var input = TwoPagePdf();

@@ -31,7 +31,8 @@ public abstract class ConverterTestBase : DeckTestBase
 
     private static byte[] MakePhoto(uint width, uint height)
     {
-        using var image = new MagickImage("plasma:#803010-#1050a0", new MagickReadSettings { Width = width, Height = height }) { Quality = 90 };
+        using var image = new MagickImage("plasma:#803010-#1050a0", new MagickReadSettings { Width = 400, Height = 300 }) { Quality = 90 };
+        image.Resize(width, height); // drawing it full size takes 20 seconds
         return image.ToByteArray(MagickFormat.Jpeg);
     }
 
@@ -140,6 +141,15 @@ public sealed class PowerPointTests : ConverterTestBase
     }
 
     [PowerPointFact]
+    public async Task Missing_fonts_are_named_for_old_files_too()
+    {
+        var ppt = Folder.File("old.ppt");
+        await new PowerPointEngine().SaveAsAsync(RealDeck("deck.pptx", SmallPhoto, font: "Nonexistent Sans"), ppt, default);
+        var result = await Run(PowerPoint, ppt, ActionId.ToPdf);
+        Assert.Equal(["This PC doesn't have these fonts, so text may look different: Nonexistent Sans."], result.Notes);
+    }
+
+    [PowerPointFact]
     public async Task Pdf_pages_become_slides_that_powerpoint_opens()
     {
         var pptx = await Run(PowerPoint, TwoPagePdf(), ActionId.ToPptx);
@@ -194,6 +204,34 @@ public sealed class LibreOfficeTests : ConverterTestBase
         Assert.Contains("Hello", words[0]);
         Assert.Contains(await ImagesIn(result.OutputPath!), i => i.AsSpan().SequenceEqual(BigPhoto));
         Assert.Equal(["LibreOffice drew the slides, so small details may differ from PowerPoint.", "1 hidden slide was left out."], result.Notes);
+    }
+
+    [LibreOfficeFact]
+    public async Task Two_conversions_at_once_take_turns()
+    {
+        string[] decks = [RealDeck("a.pptx", SmallPhoto), RealDeck("b.pptx", SmallPhoto)];
+        var results = await Task.WhenAll(decks.Select(d => Task.Run(() => Run(Converter(null, LibreOffice()), d, ActionId.ToPdf))));
+        Assert.All(results, r => Assert.Equal(2, Words(r.OutputPath!).Count));
+    }
+
+    [LibreOfficeFact]
+    public async Task Hidden_slides_in_odp_are_mentioned()
+    {
+        File.WriteAllBytes(Folder.File("p.png"), Image("#123456", 384, 216));
+        PictureDeck.WriteOdp([Folder.File("p.png"), Folder.File("p.png")], Folder.File("deck.odp"));
+        using (var zip = ZipFile.Open(Folder.File("deck.odp"), ZipArchiveMode.Update))
+        {
+            string text;
+            using (var reader = new StreamReader(zip.GetEntry("content.xml")!.Open())) text = reader.ReadToEnd();
+            zip.GetEntry("content.xml")!.Delete();
+            text = text.Replace("<office:body>", "<office:automatic-styles><style:style style:name=\"dp1\" style:family=\"drawing-page\"><style:drawing-page-properties presentation:visibility=\"hidden\" xmlns:presentation=\"urn:oasis:names:tc:opendocument:xmlns:presentation:1.0\"/></style:style></office:automatic-styles><office:body>")
+                .Replace("draw:name=\"Slide 2\"", "draw:name=\"Slide 2\" draw:style-name=\"dp1\"");
+            using var writer = new StreamWriter(zip.CreateEntry("content.xml").Open());
+            writer.Write(text);
+        }
+        var result = await Run(Libre, Folder.File("deck.odp"), ActionId.ToPdf);
+        Assert.Single(Words(result.OutputPath!));
+        Assert.Equal(["1 hidden slide was left out."], result.Notes);
     }
 
     [LibreOfficeFact]

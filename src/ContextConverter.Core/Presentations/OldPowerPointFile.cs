@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Text;
 using OpenMcdf;
 
 namespace ContextConverter.Core.Presentations;
@@ -70,6 +71,27 @@ internal static class OldPowerPointFile
             }
         }
         return images;
+    }
+
+    /// <summary>The names in the file's font list.</summary>
+    public static IReadOnlySet<string> Fonts(string path)
+    {
+        // A font record: its type, its fixed length of 68, then the name in 64 bytes.
+        ReadOnlySpan<byte> start = [0xB7, 0x0F, 68, 0, 0, 0];
+        var fonts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var root = Open(path);
+        if (!root.TryOpenStream("PowerPoint Document", out var document)) return fonts;
+        using (document)
+        {
+            var bytes = new byte[document.Length];
+            document.ReadExactly(bytes);
+            for (var rest = bytes.AsSpan(); rest.IndexOf(start) is var i and >= 0 && rest.Length >= i + start.Length + 64; rest = rest[(i + start.Length)..])
+            {
+                var name = Encoding.Unicode.GetString(rest.Slice(i + start.Length, 64)).Split('\0')[0];
+                if (name.Length > 0 && !name.Any(char.IsControl)) fonts.Add(name);
+            }
+        }
+        return fonts;
     }
 
     private static (string, byte[])? Image(int type, int instance, byte[] body)

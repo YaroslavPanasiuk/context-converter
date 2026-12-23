@@ -193,7 +193,7 @@ Details that matter:
 - PowerPoint shares one process with the user's own session. Open files read-only, without a window and with macros disabled. Close only what the app opened, and quit PowerPoint only if the app started it.
 - Presentation jobs run one at a time, with a timeout. Video runs one at a time. Images run in parallel.
 - LibreOffice runs hidden with its own profile, so it does not clash with an open copy. The profile is kept, because creating it takes about 20 seconds.
-- LibreOffice offer: ask first, stating the size. Download the official installer, check its hash and signature, then run it with the normal Windows prompt. An existing LibreOffice is used as is.
+- LibreOffice offer: ask first, stating the size. Download the official installer, check it against a known hash, then run it with the normal Windows prompt. An existing LibreOffice is used as is.
 
 ### Installer
 

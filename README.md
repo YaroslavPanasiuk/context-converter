@@ -2,7 +2,7 @@
 
 Convert files from the right-click menu in Windows File Explorer.
 
-**Status:** early development. Images and videos work today. Presentations are planned.
+**Status:** early development. Images, videos and presentations all work.
 
 ## What it does
 
@@ -18,6 +18,13 @@ Right-click one or more files and choose **Convert**. On Windows 11, it is under
 - **Re-encode** MP4, MOV, MKV, WebM, AVI, WMV, M4V, MPG and TS files to H.264, H.265 or AV1 (MP4), or VP9 (WebM).
 - Size and frame rate stay the same. HDR is kept, except in H.264, where it becomes normal colour.
 - A graphics card is used when it can be. For NVIDIA, that needs driver 610 or newer. You can turn this off in the window.
+
+**Presentations**
+
+- **Convert** between PPTX, PPT, ODP and PDF. It also reads PPSX and PPS.
+- **Extract images** into a folder next to the presentation, at their original quality.
+- How slides look comes first. When a conversion might change that, each slide becomes a picture, and the window says so.
+- Uses PowerPoint if you have it. If not, it offers to download LibreOffice, which is free.
 
 Results are saved next to the original. Nothing is ever overwritten.
 

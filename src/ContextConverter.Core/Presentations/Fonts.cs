@@ -7,13 +7,12 @@ namespace ContextConverter.Core.Presentations;
 /// <summary>Finds fonts a deck uses that this PC doesn't have.</summary>
 internal static class Fonts
 {
-    /// <summary>Works for PPTX, PPSX and ODP. PPT keeps its fonts in a form that isn't read here.</summary>
     public static IReadOnlyList<string> Missing(string path) =>
         Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".pptx" or ".ppsx" => [.. FromPptx(path).Where(f => !IsInstalled(f)).Order()],
             ".odp" => [.. FromOdp(path).Where(f => !IsInstalled(f)).Order()],
-            _ => [],
+            _ => [.. OldPowerPointFile.Fonts(path).Where(f => !IsInstalled(f)).Order()],
         };
 
     private static HashSet<string> FromPptx(string path)
