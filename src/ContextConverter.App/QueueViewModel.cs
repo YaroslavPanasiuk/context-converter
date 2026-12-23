@@ -49,7 +49,14 @@ public sealed class QueueViewModel : INotifyPropertyChanged
 
     public bool IsFinished => Rows.Count > 0 && Rows.All(r => r.Job.IsFinished);
     public bool IsCleanFinish => IsFinished && Rows.All(r => r.Job is { State: JobState.Done, Message: null });
-    public string Summary => $"{Rows.Count(r => r.Job.IsFinished)} of {Rows.Count} finished";
+    public string Summary
+    {
+        get
+        {
+            var failed = Rows.Count(r => r.Job.State == JobState.Failed);
+            return $"{Rows.Count(r => r.Job.IsFinished)} of {Rows.Count} finished" + (failed == 0 ? "" : $", {failed} failed");
+        }
+    }
     public string? LastOutput => Rows.LastOrDefault(r => r.Job.OutputPath is not null)?.Job.OutputPath;
     public bool HasOutput => LastOutput is not null;
     public string CloseLabel => IsFinished ? "Close" : "Cancel";
