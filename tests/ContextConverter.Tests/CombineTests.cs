@@ -68,16 +68,19 @@ public sealed class CombineQueueTests
     }
 }
 
+[Collection("PowerPoint")] // there is only one PowerPoint, so its tests take turns
 public sealed class CombineTests : VideoTestBase
 {
     private const string H264 = "-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac";
 
     private string Image(string name, uint width = 400, uint height = 300, MagickFormat? format = null, Orientation orientation = Orientation.Undefined)
     {
-        // Red on top, blue below, so a wrong rotation is easy to see.
+        // Red on top, blue below and one green corner, so any wrong turn or mirroring shows.
         using var image = new MagickImage(MagickColors.Blue, width, height);
         using var top = new MagickImage(MagickColors.Red, width, height / 2);
         image.Composite(top, 0, 0, CompositeOperator.Over);
+        using var corner = new MagickImage(MagickColors.Lime, width / 4, height / 4); // tells left from right
+        image.Composite(corner, 0, 0, CompositeOperator.Over);
         image.Format = format ?? MagickFormat.Jpeg;
         image.Orientation = orientation;
         if (orientation != Orientation.Undefined)
@@ -189,7 +192,7 @@ public sealed class CombineTests : VideoTestBase
             Assert.Equal((3840u, 2160u), (slide.Width, slide.Height));
             slide.Resize(384, 216);
             var difference = expected.Compare(slide, ErrorMetric.MeanAbsolute);
-            Assert.True(difference < 0.02, $"slide {i + 1} differs by {difference:0.000}");
+            Assert.True(difference < 0.01, $"slide {i + 1} differs by {difference:0.000}");
         }
     }
 }

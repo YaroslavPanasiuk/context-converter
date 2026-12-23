@@ -73,7 +73,7 @@ public sealed class MediaCombiner(VideoConverter videos, FFmpegTools tools, Acti
             var extension = Path.GetExtension(file).ToLowerInvariant();
             var made = Path.Combine(work, $"video{index}.mp4");
             var turn = 0;
-            if (extension == ".wmv" && info.Codec is "wmv3" or "vc1") made = file;
+            if (extension == ".wmv" && info.Codec is "wmv2" or "wmv3" or "vc1") made = file;
             else if (info is not { Codec: "h264", PixelFormat: "yuv420p" or "yuvj420p", IsInterlaced: false })
             {
                 var more = await videos.EncodeAsync(info, file, ActionId.ToH264, made, part, ct);

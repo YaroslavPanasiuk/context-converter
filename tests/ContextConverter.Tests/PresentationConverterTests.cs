@@ -84,6 +84,7 @@ public abstract class ConverterTestBase : DeckTestBase
     }
 }
 
+[Collection("PowerPoint")]
 public sealed class PowerPointTests : ConverterTestBase
 {
     private static PresentationConverter PowerPoint => Converter(new PowerPointEngine(), null);
