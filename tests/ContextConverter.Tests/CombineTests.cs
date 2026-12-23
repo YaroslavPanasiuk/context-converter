@@ -28,10 +28,12 @@ public sealed class CombineQueueTests
     public async Task Files_that_arrive_together_become_one_job()
     {
         var recorder = new Recorder();
-        var queue = new JobQueue([recorder], 2, settle: Settle);
+        var arriving = true; // as when Explorer is still starting copies of the app
+        var queue = new JobQueue([recorder], 2, settle: Settle, moreFilesComing: () => Volatile.Read(ref arriving));
         var seen = new List<Job>();
         queue.Observe(seen.Add);
         for (var i = 0; i < 12; i++) { queue.Add($"{i}.jpg", ActionId.Combine); await Task.Delay(20); }
+        Volatile.Write(ref arriving, false);
         await queue.WhenIdleAsync();
         Assert.Equal(12, Assert.Single(recorder.Runs).Count);
         Assert.Equal(JobState.Done, Assert.Single(seen).State);

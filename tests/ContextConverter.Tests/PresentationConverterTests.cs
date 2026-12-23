@@ -64,7 +64,6 @@ public abstract class ConverterTestBase : DeckTestBase
         Write("ppt/slides/slide2.xml", Encoding.UTF8.GetBytes(slide[..from] + picture + Box("Caption") + slide[to..]));
         if (hiddenSlide) Write("ppt/slides/slide3.xml", Encoding.UTF8.GetBytes((slide[..from] + Box("Secret") + slide[to..]).Replace("<p:sld ", "<p:sld show=\"0\" ")));
         Write("ppt/presentation.xml", Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(Read("ppt/presentation.xml"), "<p:sldSz.*?/>", "<p:sldSz cx=\"12192000\" cy=\"6858000\"/>")));
-        Write("[Content_Types].xml", Encoding.UTF8.GetBytes(Read("[Content_Types].xml").Replace("<Default Extension=\"png\"", "<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"png\"")));
         Write("ppt/slides/_rels/slide2.xml.rels", Encoding.UTF8.GetBytes(Read("ppt/slides/_rels/slide2.xml.rels").Replace("image2.png", "photo.jpg")));
         Write("ppt/media/photo.jpg", photo);
         return path;
