@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ContextConverter</AssemblyName>
+    <RootNamespace>ContextConverter.App</RootNamespace>
+    <AssemblyTitle>Context Converter</AssemblyTitle>
+    <UseWPF>true</UseWPF>
+    <StartupObject>ContextConverter.App.Program</StartupObject>
+    <!-- WPF's built-in Windows 11 theme is still marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ContextConverter.Core\ContextConverter.Core.csproj" />
+  </ItemGroup>
+
+</Project>

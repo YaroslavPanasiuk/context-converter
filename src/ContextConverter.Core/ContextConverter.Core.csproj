@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Magick.NET-Q16-x64" Version="15.1.2" />
+  </ItemGroup>
+
+</Project>
