@@ -57,6 +57,21 @@ public sealed class OutputWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task Folders_get_a_free_name_and_empty_ones_are_not_kept()
+    {
+        Task<string?> Fill(int files) => OutputWriter.WriteFolderAsync(_folder.File("deck.pptx"), "deck_images", p =>
+        {
+            for (var i = 0; i < files; i++) File.WriteAllText(Path.Combine(p, $"{i}.txt"), "x");
+            return Task.CompletedTask;
+        }, default);
+        Assert.Null(await Fill(0));
+        Assert.Empty(_folder.Names());
+        Assert.Equal(_folder.File("deck_images"), await Fill(1));
+        Assert.Equal(_folder.File("deck_images (2)"), await Fill(2));
+        Assert.Equal(["deck_images", "deck_images (2)"], _folder.Names());
+    }
+
+    [Fact]
     public async Task A_read_only_folder_gives_a_plain_error()
     {
         var info = new DirectoryInfo(_folder.Path);

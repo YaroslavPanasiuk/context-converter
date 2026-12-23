@@ -2,6 +2,9 @@
 
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q16-x64" Version="15.1.2" />
+    <PackageReference Include="OpenMcdf" Version="3.4.0" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="PDFtoImage" Version="6.1.0" />
   </ItemGroup>
 
 </Project>

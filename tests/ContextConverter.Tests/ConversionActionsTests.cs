@@ -31,6 +31,16 @@ public class ConversionActionsTests
         Assert.Equal([ActionId.ToH264, ActionId.ToH265, ActionId.ToAv1, ActionId.ToVp9], ConversionActions.For(extension));
 
     [Theory]
+    [InlineData(".pptx", 4)]
+    [InlineData(".PDF", 4)]
+    [InlineData(".ppsx", 5)]
+    public void Presentations_offer_the_other_formats_and_images(string extension, int count)
+    {
+        Assert.Equal(count, ConversionActions.For(extension).Count);
+        Assert.Contains(ActionId.ExtractImages, ConversionActions.For(extension));
+    }
+
+    [Theory]
     [InlineData(".TXT")]
     [InlineData("")]
     public void Unsupported_types_offer_nothing(string extension) =>

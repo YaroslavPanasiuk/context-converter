@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace ContextConverter.Core.Video;
+namespace ContextConverter.Core;
 
 /// <summary>Makes Windows end our helper programs if this app is killed or crashes.</summary>
 internal static class ChildProcesses

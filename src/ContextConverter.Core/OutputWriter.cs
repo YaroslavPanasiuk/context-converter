@@ -35,17 +35,45 @@ public static class OutputWriter
         }
     }
 
-    private static string MoveIntoPlace(string temp, string folder, string newName)
+    /// <summary>The same for a folder of results. Returns null, leaving nothing behind, if it stays empty.</summary>
+    public static async Task<string?> WriteFolderAsync(string input, string newName, Func<string, Task> fill, CancellationToken ct)
     {
-        var stem = Path.GetFileNameWithoutExtension(newName);
-        var extension = Path.GetExtension(newName);
+        var parent = Path.GetDirectoryName(Path.GetFullPath(input))!;
+        var temp = Path.Combine(parent, $".cc-{Guid.NewGuid():N}");
+        try
+        {
+            try { Directory.CreateDirectory(temp); }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException { HResult: not DiskFull })
+            {
+                throw new ConversionException("Can't save to this folder. It may be read-only.", e);
+            }
+            await fill(temp).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return Directory.EnumerateFileSystemEntries(temp).Any() ? MoveIntoPlace(temp, parent, newName, isFolder: true) : null;
+        }
+        catch (IOException e) when (e.HResult == DiskFull)
+        {
+            throw new ConversionException("There isn't enough free space to save the result.", e);
+        }
+        finally
+        {
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static string MoveIntoPlace(string temp, string folder, string newName, bool isFolder = false)
+    {
+        var extension = isFolder ? "" : Path.GetExtension(newName);
+        var stem = newName[..^extension.Length];
         for (var number = 1; ; number++)
         {
             var target = Path.Combine(folder, number == 1 ? newName : $"{stem} ({number}){extension}");
             if (Path.Exists(target)) continue;
             try
             {
-                File.Move(temp, target, overwrite: false);
+                if (isFolder) Directory.Move(temp, target);
+                else File.Move(temp, target, overwrite: false);
                 return target;
             }
             catch (IOException) when (Path.Exists(target))
