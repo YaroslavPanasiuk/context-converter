@@ -40,7 +40,7 @@ public abstract class ConverterTestBase : DeckTestBase
         new(powerPoint, () => libreOffice, (_, _) => Task.FromResult(false));
 
     protected static ISlideEngine LibreOffice() => new LibreOfficeEngine(LibreOfficeFactAttribute.Program!,
-        Path.Combine(Path.GetTempPath(), "cc-tests-libreoffice-" + Environment.ProcessId));
+        Path.Combine(Path.GetTempPath(), "cc-tests-libreoffice"));
 
     protected static Task<ConversionResult> Run(PresentationConverter converter, string input, ActionId action) =>
         converter.ConvertAsync(input, action, new Progress<double>(), default);
