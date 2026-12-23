@@ -95,8 +95,14 @@ public sealed class MediaCombiner(VideoConverter videos, FFmpegTools tools, Acti
             var still = Path.Combine(work, $"still{index}.jpg");
             await FFmpegAsync(["-hide_banner", "-nostdin", "-y", "-v", "error", "-i", "file:" + made, "-map", "0:V:0",
                 "-vf", "scale=iw*if(sar\\,sar\\,1):ih,setsar=1", "-frames:v", "1", "-q:v", "2", "-f", "image2", "-update", "1", "file:" + still]);
-            var size = new MagickImageInfo(still);
-            return new DeckSlide(still, Path.GetFileName(file), size.Width, size.Height, turn, Video: new(made, info.Duration ?? TimeSpan.FromSeconds(1)));
+            return await Task.Run(() =>
+            {
+                using var frame = new MagickImage(still);
+                var (width, height) = (frame.Width, frame.Height);
+                frame.Rotate(turn);
+                return new DeckSlide(still, Path.GetFileName(file), width, height, turn,
+                    Video: new(made, info.Duration ?? TimeSpan.FromSeconds(1)), Backdrop: Backdrop(frame, work, index));
+            }, ct);
         }
 
         async Task FFmpegAsync(IReadOnlyList<string> arguments)
@@ -141,7 +147,9 @@ public sealed class MediaCombiner(VideoConverter videos, FFmpegTools tools, Acti
                 var source = file;
                 if (!Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase))
                     File.Copy(file, source = Path.Combine(work, $"image{index}{extension}")); // named after what it really is
-                return new DeckSlide(source, name, image.Width, image.Height, turn, mirrored);
+                var (width, height) = (image.Width, image.Height);
+                image.AutoOrient();
+                return new DeckSlide(source, name, width, height, turn, mirrored, Backdrop: Backdrop(image, work, index));
             }
         }
         catch (MagickException e) { throw new ConversionException("This file is damaged or isn't really an image.", e); }
@@ -150,7 +158,21 @@ public sealed class MediaCombiner(VideoConverter videos, FFmpegTools tools, Acti
         ImageFile.Prepare(frames[0], MagickFormat.Png);
         var png = Path.Combine(work, $"image{index}.png");
         using (var target = File.Create(png)) frames[0].Write(target);
-        return new DeckSlide(png, name, frames[0].Width, frames[0].Height);
+        return new DeckSlide(png, name, frames[0].Width, frames[0].Height, Backdrop: Backdrop(frames[0], work, index));
+    }
+
+    /// <summary>A blurred copy to fill the space around an upright picture, or null if it fills the slide itself.</summary>
+    private static string? Backdrop(IMagickImage<ushort> picture, string work, int index)
+    {
+        picture.ResetPage();
+        if (WidescreenFitter.IsWidescreen((int)picture.Width, (int)picture.Height)) return null;
+        using var blurred = WidescreenFitter.BlurredBackground(picture, 1920, 1080);
+        ImageFile.Prepare(blurred, MagickFormat.Jpeg);
+        blurred.RemoveProfile("exif"); // its rotation tag no longer applies
+        var path = Path.Combine(work, $"backdrop{index}.jpg");
+        using var target = File.Create(path);
+        blurred.Write(target);
+        return path;
     }
 
     /// <summary>Wide enough that PowerPoint won't shrink the largest image when the presentation is saved again.</summary>

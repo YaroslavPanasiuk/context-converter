@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using ContextConverter.Core;
+using ContextConverter.Core.Images;
 using ContextConverter.Core.Presentations;
 using ContextConverter.Core.Video;
 using ImageMagick;
@@ -155,6 +156,17 @@ public sealed class CombineTests : VideoTestBase
     }
 
     [Fact]
+    public async Task Only_files_that_leave_space_get_a_background()
+    {
+        var result = await Combine(Image("a wide.jpg", 1600, 900), Image("b tall.jpg", 300, 400), Clip("c.mp4", $"{Picture} {H264}"));
+        Assert.DoesNotContain("<p:bg>", Slide(result.OutputPath!, 1));
+        Assert.Contains("<p:bg>", Slide(result.OutputPath!, 2));
+        Assert.Contains("<p:bg>", Slide(result.OutputPath!, 3));
+        var info = new MagickImageInfo(Part(result.OutputPath!, "ppt/media/backdrop2.jpg"));
+        Assert.Equal((1920u, 1080u), (info.Width, info.Height));
+    }
+
+    [Fact]
     public async Task Damaged_and_unsuitable_files_are_left_out_and_named()
     {
         File.WriteAllText(Folder.File("bad.jpg"), "x");
@@ -179,17 +191,18 @@ public sealed class CombineTests : VideoTestBase
         Assert.Equal(9, drawn.Files.Count);
         for (var i = 0; i < 9; i++)
         {
-            // It should look like what the image library makes of the same tag, whole and centred on black.
-            using var picture = i < 8 ? new MagickImage(Folder.File($"o{i + 1}.jpg")) : new MagickImage(MagickColors.Blue, 240, 320);
+            // It should look like what "Fit to 16:9 (blurred)" makes of the same picture.
+            var source = Folder.File(i < 8 ? $"o{i + 1}.jpg" : "phone.png");
             if (i == 8)
             {
+                using var phone = new MagickImage(MagickColors.Blue, 240, 320);
                 using var top = new MagickImage(MagickColors.Red, 240, 160);
-                picture.Composite(top, 0, 0, CompositeOperator.Over);
+                phone.Composite(top, 0, 0, CompositeOperator.Over);
+                phone.Write(source, MagickFormat.Png);
             }
-            picture.AutoOrient();
-            picture.Resize(384, 216);
-            using var expected = new MagickImage(MagickColors.Black, 384, 216);
-            expected.Composite(picture, Gravity.Center, CompositeOperator.Over);
+            var fitted = await new WidescreenFitter().ConvertAsync(source, ActionId.Fit1080, new Progress<double>(), default);
+            using var expected = new MagickImage(fitted.OutputPath!);
+            expected.Resize(384, 216);
             using var slide = new MagickImage(drawn.Files[i]);
             Assert.Equal((3840u, 2160u), (slide.Width, slide.Height));
             slide.Resize(384, 216);

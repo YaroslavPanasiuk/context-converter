@@ -60,11 +60,11 @@ public sealed class WidescreenFitter : IConverter
             return new ConversionResult(output, ImageFile.FirstOnlyNote(frames, input));
         }, ct);
 
-    private static bool IsWidescreen(int w, int h) => Math.Abs((double)w / h / Ratio - 1) < 0.005;
+    internal static bool IsWidescreen(int w, int h) => Math.Abs((double)w / h / Ratio - 1) < 0.005;
 
     private static MagickGeometry Exactly(int w, int h) => new((uint)w, (uint)h) { IgnoreAspectRatio = true };
 
-    private static IMagickImage<ushort> BlurredBackground(IMagickImage<ushort> image, int frameW, int frameH)
+    internal static IMagickImage<ushort> BlurredBackground(IMagickImage<ushort> image, int frameW, int frameH)
     {
         // A blur hides fine detail anyway, so it is done small and enlarged. That keeps 4K fast.
         var w = Math.Min(BlurWorkingWidth, frameW);

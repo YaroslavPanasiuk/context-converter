@@ -7,8 +7,9 @@ using ImageMagick;
 namespace ContextConverter.Core.Presentations;
 
 /// <param name="Picture">The image, or a video's first frame.</param>
+/// <param name="Backdrop">A JPG that fills the slide behind the picture.</param>
 /// <param name="Turn">Degrees clockwise to turn it by, after mirroring.</param>
-public sealed record DeckSlide(string Picture, string Name, double Width, double Height, int Turn = 0, bool Mirrored = false, DeckVideo? Video = null);
+public sealed record DeckSlide(string Picture, string Name, double Width, double Height, int Turn = 0, bool Mirrored = false, DeckVideo? Video = null, string? Backdrop = null);
 
 public sealed record DeckVideo(string Path, TimeSpan Duration);
 
@@ -71,6 +72,11 @@ public static class PictureDeck
                 links.AddRange([("rId3", "video", $"../media/{name}"), ("rId4", "http://schemas.microsoft.com/office/2007/relationships/media", $"../media/{name}")]);
                 Picture(zip, $"ppt/media/{name}", video.Path);
             }
+            if (slide.Backdrop is { } backdrop)
+            {
+                links.Add(("rId5", "image", $"../media/backdrop{n}.jpg"));
+                Picture(zip, $"ppt/media/backdrop{n}.jpg", backdrop);
+            }
             Text(zip, $"ppt/slides/slide{n}.xml", SlideXml(slide, width, height));
             Text(zip, $"ppt/slides/_rels/slide{n}.xml.rels", Relationships([.. links]));
             Picture(zip, $"ppt/media/{picture}", slide.Picture);
@@ -90,10 +96,11 @@ public static class PictureDeck
         if (sideways) (w, h) = (h, w);
         var turn = (slide.Turn == 0 ? "" : $" rot=\"{slide.Turn * 60000}\"") + (slide.Mirrored ? " flipH=\"1\"" : "");
         var name = SecurityElement.Escape(slide.Name);
+        var behind = slide.Backdrop is null ? "" : "<p:bg><p:bgPr><a:blipFill><a:blip r:embed=\"rId5\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>";
         var click = slide.Video is null ? "" : "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>";
         var media = slide.Video is null ? "<p:nvPr/>" : "<p:nvPr><a:videoFile r:link=\"rId3\"/><p:extLst><p:ext uri=\"{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}\"><p14:media xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" r:embed=\"rId4\"/></p:ext></p:extLst></p:nvPr>";
         return $"""
-            {Header}<p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld>{EmptyTree}<p:pic><p:nvPicPr><p:cNvPr id="2" name="{name}">{click}</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>{media}</p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm{turn}><a:off x="{(width - w) / 2:0}" y="{(height - h) / 2:0}"/><a:ext cx="{w:0}" cy="{h:0}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{(slide.Video is { } video ? PlayOnArrival(video.Duration) : "")}</p:sld>
+            {Header}<p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld>{behind}{EmptyTree}<p:pic><p:nvPicPr><p:cNvPr id="2" name="{name}">{click}</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>{media}</p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm{turn}><a:off x="{(width - w) / 2:0}" y="{(height - h) / 2:0}"/><a:ext cx="{w:0}" cy="{h:0}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{(slide.Video is { } video ? PlayOnArrival(video.Duration) : "")}</p:sld>
             """;
     }
 

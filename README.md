@@ -29,7 +29,7 @@ Right-click one or more files and choose **Convert**. On Windows 11, it is under
 **Images and videos together**
 
 - **Combine into presentation** puts everything you selected into one PPTX, one file per slide, in name order.
-- Images and videos are shown whole on black. Videos start when their slide appears.
+- Images and videos are shown whole, with a blurred copy filling any space around them. Videos start when their slide appears.
 - JPG, PNG and GIF images and H.264 videos go in without losing quality. Other videos are converted to H.264 so that PowerPoint can play them.
 
 Results are saved next to the original. Nothing is ever overwritten.
