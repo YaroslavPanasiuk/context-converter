@@ -50,7 +50,7 @@ public sealed class MenuRegistrationTests : IDisposable
         using var menu = _root.OpenSubKey(Menu(".jpg"))!;
         Assert.Equal("Convert", menu.GetValue("MUIVerb"));
         Assert.Equal("", menu.GetValue("SubCommands"));
-        Assert.Equal(["To PNG", "To WebP", "To AVIF", "To TIFF", "To BMP", "Fit to 16:9 (blurred)"], Labels(Menu(".jpg")));
+        Assert.Equal(["To PNG", "To WebP", "To AVIF", "To TIFF", "To BMP", "Fit to 16:9 (blurred)", "Combine into presentation"], Labels(Menu(".jpg")));
         Assert.Equal(["Original size", "1080p", "4K"], Labels(Menu(".jpg") + @"\shell\90_Fit"));
     }
 
@@ -66,7 +66,7 @@ public sealed class MenuRegistrationTests : IDisposable
     public void Videos_get_their_own_entries()
     {
         MenuRegistration.Register(_root, Exe);
-        Assert.Equal(["To H.264 (MP4)", "To H.265 (MP4)", "To AV1 (MP4)", "To VP9 (WebM)"], Labels(Menu(".mov")));
+        Assert.Equal(["To H.264 (MP4)", "To H.265 (MP4)", "To AV1 (MP4)", "To VP9 (WebM)", "Combine into presentation"], Labels(Menu(".mov")));
     }
 
     [Fact]

@@ -13,4 +13,8 @@ public interface IConverter
     int MaxParallel => int.MaxValue;
 
     Task<ConversionResult> ConvertAsync(string input, ActionId id, IProgress<double> progress, CancellationToken ct);
+
+    /// <summary>For actions that make one result from many files. The rest only ever get one.</summary>
+    Task<ConversionResult> ConvertAllAsync(IReadOnlyList<string> inputs, ActionId id, IProgress<double> progress, CancellationToken ct) =>
+        ConvertAsync(inputs[0], id, progress, ct);
 }

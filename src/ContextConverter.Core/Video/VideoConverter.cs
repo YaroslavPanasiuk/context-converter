@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 
 namespace ContextConverter.Core.Video;
@@ -17,34 +18,39 @@ public sealed class VideoConverter(
 
     public async Task<ConversionResult> ConvertAsync(string input, ActionId id, IProgress<double> progress, CancellationToken ct)
     {
+        IReadOnlyList<string> notes = [];
         var info = await MediaInfo.ReadAsync(tools, input, ct);
+        var output = await OutputWriter.WriteAsync(input, NewName(input, id),
+            async temp => notes = await EncodeAsync(info, input, id, temp, progress, ct), ct);
+        return new ConversionResult(output, notes);
+    }
 
+    /// <summary>Encodes to exactly this path. Returns what the person should know about the result.</summary>
+    public async Task<IReadOnlyList<string>> EncodeAsync(
+        MediaInfo info, string input, ActionId id, string output, IProgress<double> progress, CancellationToken ct)
+    {
         List<string> encoders = [VideoCommand.SoftwareEncoder(id)];
         if (useGraphicsCard() && await _findGraphicsEncoder(id, ct) is { } graphics) encoders.Insert(0, graphics);
 
-        var reached = TimeSpan.Zero;
-        var output = await OutputWriter.WriteAsync(input, NewName(input, id), async temp =>
+        foreach (var encoder in encoders)
         {
-            foreach (var encoder in encoders)
-            {
-                reached = TimeSpan.Zero;
-                var (exitCode, error) = await FFmpegTools.RunAsync(tools.FFmpeg,
-                    VideoCommand.Build(info, id, encoder, input, temp), line =>
-                    {
-                        if (Position(line) is not { } position) return;
-                        reached = position;
-                        if (info.Duration is { } total) progress.Report(Math.Clamp(position / total, 0, 1));
-                    }, ct);
-                if (exitCode == 0) return;
+            var reached = TimeSpan.Zero;
+            var (exitCode, error) = await FFmpegTools.RunAsync(tools.FFmpeg,
+                VideoCommand.Build(info, id, encoder, input, output), line =>
+                {
+                    if (Position(line) is not { } position) return;
+                    reached = position;
+                    if (info.Duration is { } total) progress.Report(Math.Clamp(position / total, 0, 1));
+                }, ct);
+            if (exitCode == 0) return [.. Notes(info, id, reached)];
 
-                if (error.Contains("No space left on device", StringComparison.OrdinalIgnoreCase))
-                    throw new ConversionException("There isn't enough free space to save the result.");
-                if (encoder == encoders[^1])
-                    throw new ConversionException("This video couldn't be converted.", new InvalidOperationException(error));
-                log?.Invoke($"{encoder} failed on {input}, so the CPU is used instead. {error}");
-            }
-        }, ct);
-        return new ConversionResult(output, [.. Notes(info, id, reached)]);
+            if (error.Contains("No space left on device", StringComparison.OrdinalIgnoreCase))
+                throw new ConversionException("There isn't enough free space to save the result.");
+            if (encoder == encoders[^1])
+                throw new ConversionException("This video couldn't be converted.", new InvalidOperationException(error));
+            log?.Invoke($"{encoder} failed on {input}, so the CPU is used instead. {error}");
+        }
+        throw new UnreachableException();
     }
 
     private static string NewName(string input, ActionId id)

@@ -1,18 +1,25 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security;
 using System.Text;
 using ImageMagick;
 
 namespace ContextConverter.Core.Presentations;
 
-/// <summary>Writes presentations in which every slide is one picture.</summary>
+/// <param name="Picture">The image, or a video's first frame.</param>
+/// <param name="Turn">Degrees clockwise to turn it by, after mirroring.</param>
+public sealed record DeckSlide(string Picture, string Name, double Width, double Height, int Turn = 0, bool Mirrored = false, DeckVideo? Video = null);
+
+public sealed record DeckVideo(string Path, TimeSpan Duration);
+
+/// <summary>Writes presentations in which every slide is one picture or video.</summary>
 public static class PictureDeck
 {
     /// <summary>
     /// Slides are made large enough that pictures have only this many pixels per inch. PowerPoint shrinks anything
     /// above 220 when it saves, and leaves the rest exactly as it is.
     /// </summary>
-    private const int PixelsPerInch = 200;
+    public const int PixelsPerInch = 200;
     private const int EmuPerPixel = 914400 / PixelsPerInch;
 
     private const string A = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -23,21 +30,28 @@ public static class PictureDeck
 
     public static void WritePptx(IReadOnlyList<string> pictures, string output)
     {
-        var (width, height) = Size(pictures[0]);
+        var slides = pictures.Select((p, i) => { var (w, h) = Size(p); return new DeckSlide(p, $"Slide {i + 1}", w, h); }).ToList();
+        WritePptx(slides, slides[0].Width * EmuPerPixel, slides[0].Height * EmuPerPixel, "FFFFFF", output);
+    }
+
+    /// <summary>Writes one slide for each picture or video, each shown whole and as large as fits.</summary>
+    /// <param name="width">Slide width in EMU, 914,400 to the inch.</param>
+    public static void WritePptx(IReadOnlyList<DeckSlide> slides, double width, double height, string background, string output)
+    {
         using var zip = new ZipArchive(File.Create(output), ZipArchiveMode.Create);
-        var numbers = Enumerable.Range(1, pictures.Count).ToList();
+        var numbers = Enumerable.Range(1, slides.Count).ToList();
 
         Text(zip, "[Content_Types].xml", $"""
-            {Header}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>{string.Concat(numbers.Select(n => $"<Override PartName=\"/ppt/slides/slide{n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>"))}</Types>
+            {Header}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>{string.Concat(ContentTypes.Select(t => $"<Default Extension=\"{t.Key}\" ContentType=\"{t.Value}\"/>"))}<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>{string.Concat(numbers.Select(n => $"<Override PartName=\"/ppt/slides/slide{n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>"))}</Types>
             """);
         Text(zip, "_rels/.rels", Relationships(("rId1", "officeDocument", "ppt/presentation.xml")));
         Text(zip, "ppt/presentation.xml", $"""
-            {Header}<p:presentation xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>{string.Concat(numbers.Select(n => $"<p:sldId id=\"{255 + n}\" r:id=\"rId{n + 2}\"/>"))}</p:sldIdLst><p:sldSz cx="{width * EmuPerPixel}" cy="{height * EmuPerPixel}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>
+            {Header}<p:presentation xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>{string.Concat(numbers.Select(n => $"<p:sldId id=\"{255 + n}\" r:id=\"rId{n + 2}\"/>"))}</p:sldIdLst><p:sldSz cx="{width:0}" cy="{height:0}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>
             """);
         Text(zip, "ppt/_rels/presentation.xml.rels", Relationships([("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
             ("rId2", "theme", "theme/theme1.xml"), .. numbers.Select(n => ($"rId{n + 2}", "slide", $"slides/slide{n}.xml"))]));
         Text(zip, "ppt/slideMasters/slideMaster1.xml", $"""
-            {Header}<p:sldMaster xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>{EmptyTree}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>
+            {Header}<p:sldMaster xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="{background}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>{EmptyTree}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>
             """);
         Text(zip, "ppt/slideMasters/_rels/slideMaster1.xml.rels", Relationships(("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", "theme", "../theme/theme1.xml")));
         Text(zip, "ppt/slideLayouts/slideLayout1.xml", $"""
@@ -48,13 +62,56 @@ public static class PictureDeck
 
         foreach (var n in numbers)
         {
-            var (x, y, w, h) = Fit(Size(pictures[n - 1]), width, height);
-            Text(zip, $"ppt/slides/slide{n}.xml", $"""
-                {Header}<p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld>{EmptyTree}<p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide {n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="{x * EmuPerPixel:0}" y="{y * EmuPerPixel:0}"/><a:ext cx="{w * EmuPerPixel:0}" cy="{h * EmuPerPixel:0}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>
-                """);
-            Text(zip, $"ppt/slides/_rels/slide{n}.xml.rels", Relationships(("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", "image", $"../media/image{n}.png")));
-            Picture(zip, $"ppt/media/image{n}.png", pictures[n - 1]);
+            var slide = slides[n - 1];
+            var picture = $"image{n}{Path.GetExtension(slide.Picture).ToLowerInvariant()}";
+            List<(string, string, string)> links = [("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", "image", $"../media/{picture}")];
+            if (slide.Video is { } video)
+            {
+                var name = $"media{n}{Path.GetExtension(video.Path).ToLowerInvariant()}";
+                links.AddRange([("rId3", "video", $"../media/{name}"), ("rId4", "http://schemas.microsoft.com/office/2007/relationships/media", $"../media/{name}")]);
+                Picture(zip, $"ppt/media/{name}", video.Path);
+            }
+            Text(zip, $"ppt/slides/slide{n}.xml", SlideXml(slide, width, height));
+            Text(zip, $"ppt/slides/_rels/slide{n}.xml.rels", Relationships([.. links]));
+            Picture(zip, $"ppt/media/{picture}", slide.Picture);
         }
+    }
+
+    private static readonly Dictionary<string, string> ContentTypes = new()
+    {
+        ["png"] = "image/png", ["jpg"] = "image/jpeg", ["gif"] = "image/gif", ["mp4"] = "video/mp4", ["wmv"] = "video/x-ms-wmv",
+    };
+
+    private static string SlideXml(DeckSlide slide, double width, double height)
+    {
+        // The size is given before turning, and the picture turns around its centre.
+        var sideways = slide.Turn % 180 != 0;
+        var (_, _, w, h) = Fit(sideways ? (slide.Height, slide.Width) : (slide.Width, slide.Height), width, height);
+        if (sideways) (w, h) = (h, w);
+        var turn = (slide.Turn == 0 ? "" : $" rot=\"{slide.Turn * 60000}\"") + (slide.Mirrored ? " flipH=\"1\"" : "");
+        var name = SecurityElement.Escape(slide.Name);
+        var click = slide.Video is null ? "" : "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>";
+        var media = slide.Video is null ? "<p:nvPr/>" : "<p:nvPr><a:videoFile r:link=\"rId3\"/><p:extLst><p:ext uri=\"{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}\"><p14:media xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" r:embed=\"rId4\"/></p:ext></p:extLst></p:nvPr>";
+        return $"""
+            {Header}<p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld>{EmptyTree}<p:pic><p:nvPicPr><p:cNvPr id="2" name="{name}">{click}</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>{media}</p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm{turn}><a:off x="{(width - w) / 2:0}" y="{(height - h) / 2:0}"/><a:ext cx="{w:0}" cy="{h:0}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{(slide.Video is { } video ? PlayOnArrival(video.Duration) : "")}</p:sld>
+            """;
+    }
+
+    /// <summary>What PowerPoint itself writes for a video that starts with its slide and pauses when clicked.</summary>
+    private static string PlayOnArrival(TimeSpan duration)
+    {
+        const string target = "<p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl>", now = "<p:stCondLst><p:cond delay=\"0\"/></p:stCondLst>";
+        static string Command(int id, string start, string node, string call, double milliseconds) =>
+            $"<p:par><p:cTn id=\"{id}\" fill=\"hold\"><p:stCondLst>{start}</p:stCondLst><p:childTnLst><p:par><p:cTn id=\"{id + 1}\" fill=\"hold\">{now}<p:childTnLst><p:par><p:cTn id=\"{id + 2}\" {node} presetClass=\"mediacall\" presetSubtype=\"0\" fill=\"hold\">{now}<p:childTnLst><p:cmd type=\"call\" cmd=\"{call}\"><p:cBhvr><p:cTn id=\"{id + 3}\" dur=\"{milliseconds:0}\" fill=\"hold\"/>{target}</p:cBhvr></p:cmd></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>";
+        static string Slide(string moment, string list) => $"<p:{list}><p:cond evt=\"{moment}\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:{list}>";
+        return "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst>" +
+            "<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>" +
+            Command(3, "<p:cond delay=\"indefinite\"/><p:cond evt=\"onBegin\" delay=\"0\"><p:tn val=\"2\"/></p:cond>", "nodeType=\"afterEffect\" presetID=\"1\"", "playFrom(0.0)", Math.Max(1, duration.TotalMilliseconds)) +
+            $"</p:childTnLst></p:cTn>{Slide("onPrev", "prevCondLst")}{Slide("onNext", "nextCondLst")}</p:seq>" +
+            $"<p:video><p:cMediaNode vol=\"80000\"><p:cTn id=\"7\" fill=\"hold\" display=\"0\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst></p:cTn>{target}</p:cMediaNode></p:video>" +
+            $"<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"8\" restart=\"whenNotActive\" fill=\"hold\" evtFilter=\"cancelBubble\" nodeType=\"interactiveSeq\"><p:stCondLst><p:cond evt=\"onClick\" delay=\"0\">{target}</p:cond></p:stCondLst><p:endSync evt=\"end\" delay=\"0\"><p:rtn val=\"all\"/></p:endSync><p:childTnLst>" +
+            Command(9, "<p:cond delay=\"0\"/>", "nodeType=\"clickEffect\" presetID=\"2\"", "togglePause", 1) +
+            $"</p:childTnLst></p:cTn><p:nextCondLst><p:cond evt=\"onClick\" delay=\"0\">{target}</p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>";
     }
 
     public static void WriteOdp(IReadOnlyList<string> pictures, string output)
@@ -112,7 +169,7 @@ public static class PictureDeck
 
     private static string Relationships(params (string Id, string Type, string Target)[] items) =>
         $"{Header}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-        string.Concat(items.Select(i => $"<Relationship Id=\"{i.Id}\" Type=\"{R}/{i.Type}\" Target=\"{i.Target}\"/>")) + "</Relationships>";
+        string.Concat(items.Select(i => $"<Relationship Id=\"{i.Id}\" Type=\"{(i.Type.Contains(':') ? i.Type : $"{R}/{i.Type}")}\" Target=\"{i.Target}\"/>")) + "</Relationships>";
 
     /// <summary>The smallest theme PowerPoint accepts. Nothing on the slides uses it.</summary>
     private static string Theme()

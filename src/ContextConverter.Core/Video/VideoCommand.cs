@@ -63,6 +63,12 @@ public static class VideoCommand
         return args;
     }
 
+    /// <summary>Copies the picture unchanged into an MP4, without its "turn me" mark, which PowerPoint ignores.</summary>
+    public static IReadOnlyList<string> Repackage(MediaInfo info, string input, string output) =>
+        ["-hide_banner", "-nostdin", "-y", "-v", "error", "-display_rotation", "0", "-i", "file:" + input,
+            "-map", "0:V:0", "-c:v", "copy", .. info.Audio.SelectMany((a, i) => (string[])["-map", $"0:a:{i}", .. Audio(a, i, webm: false)]),
+            "-dn", "-movflags", "+faststart", "-f", "mp4", "file:" + output];
+
     private static IEnumerable<string> Filters(MediaInfo info, ActionId action, string encoder)
     {
         if (info.IsInterlaced) yield return "bwdif=mode=send_frame";

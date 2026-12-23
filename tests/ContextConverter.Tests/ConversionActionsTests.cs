@@ -14,21 +14,21 @@ public class ConversionActionsTests
     {
         var actions = ConversionActions.For(extension);
         Assert.DoesNotContain(own, actions);
-        Assert.Equal(8, actions.Count);
+        Assert.Equal(9, actions.Count);
     }
 
     [Theory]
     [InlineData(".heic")]
     [InlineData(".gif")]
     public void Input_only_types_offer_every_format(string extension) =>
-        Assert.Equal(9, ConversionActions.For(extension).Count);
+        Assert.Equal(10, ConversionActions.For(extension).Count);
 
     [Theory]
     [InlineData(".mp4")]
     [InlineData(".MOV")]
     [InlineData(".ts")]
     public void Videos_always_offer_all_four_codecs(string extension) =>
-        Assert.Equal([ActionId.ToH264, ActionId.ToH265, ActionId.ToAv1, ActionId.ToVp9], ConversionActions.For(extension));
+        Assert.Equal([ActionId.ToH264, ActionId.ToH265, ActionId.ToAv1, ActionId.ToVp9, ActionId.Combine], ConversionActions.For(extension));
 
     [Theory]
     [InlineData(".pptx", 4)]

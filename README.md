@@ -26,6 +26,12 @@ Right-click one or more files and choose **Convert**. On Windows 11, it is under
 - How slides look comes first. When a conversion might change that, each slide becomes a picture, and the window says so.
 - Uses PowerPoint if you have it. If not, it offers to download LibreOffice, which is free.
 
+**Images and videos together**
+
+- **Combine into presentation** puts everything you selected into one PPTX, one file per slide, in name order.
+- Images and videos are shown whole on black. Videos start when their slide appears.
+- JPG, PNG and GIF images and H.264 videos go in without losing quality. Other videos are converted to H.264 so that PowerPoint can play them.
+
 Results are saved next to the original. Nothing is ever overwritten.
 
 ## Install

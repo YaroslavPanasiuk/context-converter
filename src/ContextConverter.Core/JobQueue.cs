@@ -1,11 +1,16 @@
+using System.Diagnostics;
+
 namespace ContextConverter.Core;
 
 public enum JobState { Waiting, Running, Done, Skipped, Failed, Cancelled }
 
-/// <summary>One file and what to do with it. Properties change on background threads.</summary>
+/// <summary>What to do with one file, or with several that make one result. Properties change on background threads.</summary>
 public sealed class Job(string input, ActionId action)
 {
     public string Input { get; } = input;
+
+    /// <summary>All the files. Grows until the whole selection has arrived.</summary>
+    public IReadOnlyList<string> Inputs { get; private set; } = [input];
     public ActionId Action { get; } = action;
     public JobState State { get; private set; } = JobState.Waiting;
     public double Progress { get; private set; }
@@ -17,6 +22,12 @@ public sealed class Job(string input, ActionId action)
     public event Action? Changed;
 
     internal CancellationTokenSource Cancellation { get; } = new();
+
+    internal void Include(string another)
+    {
+        Inputs = [.. Inputs, another];
+        Changed?.Invoke();
+    }
 
     internal void Report(double progress)
     {
@@ -32,8 +43,16 @@ public sealed class Job(string input, ActionId action)
 }
 
 /// <summary>Runs jobs in the order they were added, a few at a time.</summary>
-public sealed class JobQueue(IReadOnlyList<IConverter> converters, int parallelism, Action<string>? log = null)
+/// <param name="settle">How long no file must arrive before a selection counts as complete.</param>
+/// <param name="moreFilesComing">Whether other copies of the app are still about to hand over a file.</param>
+public sealed class JobQueue(IReadOnlyList<IConverter> converters, int parallelism, Action<string>? log = null,
+    TimeSpan? settle = null, Func<bool>? moreFilesComing = null)
 {
+    private static readonly TimeSpan LongestWaitForMore = TimeSpan.FromSeconds(15);
+    private readonly TimeSpan _settle = settle ?? TimeSpan.FromSeconds(1.5);
+    private Job? _collecting;
+    private long _lastArrival;
+
     private readonly Lock _gate = new();
     private readonly List<Job> _waiting = [];
     private readonly List<IConverter> _busy = []; // one entry per running job
@@ -61,16 +80,48 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
     public Job Add(string input, ActionId action)
     {
         var job = new Job(input, action);
+        var collect = action == ActionId.Combine;
         lock (_gate)
         {
+            if (collect)
+            {
+                _lastArrival = Stopwatch.GetTimestamp();
+                if (_collecting is { } open)
+                {
+                    open.Include(input);
+                    return open;
+                }
+                _collecting = job;
+            }
             if (_unfinished.Count == 0) _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _unfinished.Add(job);
             _all.Add(job);
             _observer?.Invoke(job);
-            _waiting.Add(job);
+            if (!collect) _waiting.Add(job);
+        }
+        if (collect) _ = Task.Run(() => CollectAsync(job));
+        else StartNext();
+        return job;
+    }
+
+    /// <summary>Explorer hands over a selection one file at a time without saying how many there are.</summary>
+    private async Task CollectAsync(Job job)
+    {
+        while (true)
+        {
+            await Task.Delay(50);
+            var more = moreFilesComing?.Invoke() == true;
+            lock (_gate)
+            {
+                var quiet = Stopwatch.GetElapsedTime(_lastArrival);
+                var complete = quiet >= _settle && (!more || quiet >= LongestWaitForMore);
+                if (!complete && !job.Cancellation.IsCancellationRequested) continue;
+                _collecting = null; // the next file starts a new job
+                _waiting.Add(job);
+                break;
+            }
         }
         StartNext();
-        return job;
     }
 
     public void CancelAll()
@@ -136,6 +187,11 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
         var ct = job.Cancellation.Token;
         ct.ThrowIfCancellationRequested();
 
+        if (job.Action == ActionId.Combine)
+        {
+            await RunConverterAsync(job, ct); // it checks each file itself
+            return;
+        }
         var extension = Path.GetExtension(job.Input);
         if (!ConversionActions.For(extension).Contains(job.Action))
         {
@@ -145,9 +201,13 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
             return;
         }
         if (!File.Exists(job.Input)) throw new ConversionException("This file no longer exists.");
+        await RunConverterAsync(job, ct);
+    }
 
+    private async Task RunConverterAsync(Job job, CancellationToken ct)
+    {
         job.Set(JobState.Running);
-        var result = await ConverterFor(job)!.ConvertAsync(job.Input, job.Action, new DirectProgress(job.Report), ct);
+        var result = await ConverterFor(job)!.ConvertAllAsync(job.Inputs, job.Action, new DirectProgress(job.Report), ct);
         job.Set(result.Skipped ? JobState.Skipped : JobState.Done,
             result.Notes.Count == 0 ? null : string.Join(" ", result.Notes), result.OutputPath);
     }

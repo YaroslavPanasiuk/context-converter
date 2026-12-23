@@ -19,8 +19,16 @@ public static class MenuRegistration
 
             // Explorer sorts entries by key name, so names start with their position.
             var actions = ConversionActions.For(extension);
-            foreach (var action in actions.Where(a => !ConversionActions.IsWidescreen(a)))
+            foreach (var action in actions.Where(a => !ConversionActions.IsWidescreen(a) && a != ActionId.Combine))
                 Command(menu, $@"shell\{(int)action + 10}_{action}", action, exePath);
+
+            if (actions.Contains(ActionId.Combine))
+            {
+                const int separatorBefore = 0x20;
+                Command(menu, @"shell\95_Combine", ActionId.Combine, exePath);
+                using var combine = menu.OpenSubKey(@"shell\95_Combine", writable: true)!;
+                combine.SetValue("CommandFlags", separatorBefore);
+            }
 
             if (!actions.Any(ConversionActions.IsWidescreen)) continue;
             using var fit = menu.CreateSubKey(@"shell\90_Fit");

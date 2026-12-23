@@ -3,7 +3,7 @@ namespace ContextConverter.Core;
 /// <summary>Saves results next to the input without ever overwriting a file or leaving a partial one.</summary>
 public static class OutputWriter
 {
-    private const int DiskFull = unchecked((int)0x80070070);
+    internal const int DiskFull = unchecked((int)0x80070070);
 
     /// <param name="write">Receives the temporary path to write to.</param>
     /// <returns>The path the finished file ended up at.</returns>

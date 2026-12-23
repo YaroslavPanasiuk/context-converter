@@ -42,9 +42,10 @@ internal static class Program
         var options = new Options();
         var offer = new LibreOfficeOffer();
         var ffmpeg = new FFmpegTools(Path.Combine(AppContext.BaseDirectory, "ffmpeg"));
+        var videos = new VideoConverter(ffmpeg, () => options.UseGraphicsCard, Log.Write);
         var queue = new JobQueue(
-            [new ImageConverter(), new WidescreenFitter(), new VideoConverter(ffmpeg, () => options.UseGraphicsCard, Log.Write), Presentations(offer)],
-            Math.Clamp(Environment.ProcessorCount / 2, 1, 4), Log.Write);
+            [new ImageConverter(), new WidescreenFitter(), videos, Presentations(offer), new MediaCombiner(videos, ffmpeg, Log.Write)],
+            Math.Clamp(Environment.ProcessorCount / 2, 1, 4), Log.Write, moreFilesComing: OtherCopiesAreStarting);
 
         // The owner may be starting up or closing, so keep trying both ways for a while.
         InstanceChannel? channel = null;
@@ -56,6 +57,14 @@ internal static class Program
         }
         ShowQueue(queue, options, offer, channel, action, file);
         return 0;
+    }
+
+    private static bool OtherCopiesAreStarting()
+    {
+        using var own = Process.GetCurrentProcess();
+        var all = Process.GetProcessesByName(own.ProcessName);
+        try { return all.Any(p => p.Id != own.Id && p.SessionId == own.SessionId); }
+        finally { foreach (var p in all) p.Dispose(); }
     }
 
     private static PresentationConverter Presentations(LibreOfficeOffer offer)

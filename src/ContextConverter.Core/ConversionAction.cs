@@ -1,6 +1,6 @@
 namespace ContextConverter.Core;
 
-public enum ActionId { ToJpg, ToPng, ToWebp, ToAvif, ToTiff, ToBmp, FitOriginal, Fit1080, Fit4K, ToH264, ToH265, ToAv1, ToVp9, ToPdf, ToPptx, ToPpt, ToOdp, ExtractImages }
+public enum ActionId { ToJpg, ToPng, ToWebp, ToAvif, ToTiff, ToBmp, FitOriginal, Fit1080, Fit4K, ToH264, ToH265, ToAv1, ToVp9, ToPdf, ToPptx, ToPpt, ToOdp, ExtractImages, Combine }
 
 /// <summary>What each menu action is called and which file types it is offered for.</summary>
 public static class ConversionActions
@@ -45,7 +45,7 @@ public static class ConversionActions
         if (OwnDeckFormat.TryGetValue(extension, out own))
             return [.. Enum.GetValues<ActionId>().Where(a => IsPresentation(a) && a != own)];
         return VideoExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase)
-            ? [.. Enum.GetValues<ActionId>().Where(IsVideo)]
+            ? [.. Enum.GetValues<ActionId>().Where(a => IsVideo(a) || a == ActionId.Combine)]
             : [];
     }
 
@@ -56,6 +56,10 @@ public static class ConversionActions
         id is ActionId.ToPdf or ActionId.ToPptx or ActionId.ToPpt or ActionId.ToOdp or ActionId.ExtractImages;
 
     public static bool IsVideo(ActionId id) => id is ActionId.ToH264 or ActionId.ToH265 or ActionId.ToAv1 or ActionId.ToVp9;
+
+    public static bool IsVideoFile(string path) => VideoExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsImageFile(string path) => OwnFormat.ContainsKey(Path.GetExtension(path));
 
     public static bool IsWidescreen(ActionId id) => id is ActionId.FitOriginal or ActionId.Fit1080 or ActionId.Fit4K;
 
@@ -79,6 +83,7 @@ public static class ConversionActions
         ActionId.ToPpt => "To PPT",
         ActionId.ToOdp => "To ODP",
         ActionId.ExtractImages => "Extract images",
+        ActionId.Combine => "Combine into presentation",
         _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
 }

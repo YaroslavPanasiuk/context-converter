@@ -9,10 +9,11 @@ public sealed record AudioTrack(string Codec, int Channels);
 
 /// <summary>What we need to know about a video before converting it.</summary>
 /// <param name="HdrTransfer">The HDR brightness curve's name, or null for normal video.</param>
+/// <param name="Turn">Degrees clockwise that players must turn the picture by: 0, 90, 180 or 270.</param>
 /// <param name="Subtitles">Each subtitle track's codec, in file order.</param>
 public sealed partial record MediaInfo(
     TimeSpan? Duration, int Width, int Height, string PixelFormat, string? HdrTransfer, bool IsInterlaced,
-    int VideoTracks, IReadOnlyList<AudioTrack> Audio, IReadOnlyList<string> Subtitles)
+    int VideoTracks, IReadOnlyList<AudioTrack> Audio, IReadOnlyList<string> Subtitles, string Codec = "", int Turn = 0)
 {
     public bool IsHighBitDepth => HighBitDepth().IsMatch(PixelFormat);
 
@@ -40,7 +41,15 @@ public sealed partial record MediaInfo(
             Text(video, "field_order") is "tt" or "bb" or "tb" or "bt",
             videos.Count,
             [.. streams.Where(s => Text(s, "codec_type") == "audio").Select(s => new AudioTrack(Text(s, "codec_name") ?? "", Number(s, "channels")))],
-            [.. streams.Where(s => Text(s, "codec_type") == "subtitle").Select(s => Text(s, "codec_name") ?? "")]);
+            [.. streams.Where(s => Text(s, "codec_type") == "subtitle").Select(s => Text(s, "codec_name") ?? "")],
+            Text(video, "codec_name") ?? "", ClockwiseTurn(video));
+    }
+
+    private static int ClockwiseTurn(JsonElement stream)
+    {
+        if (!stream.TryGetProperty("side_data_list", out var list)) return 0;
+        var counterclockwise = list.EnumerateArray().Select(d => Number(d, "rotation")).FirstOrDefault(r => r != 0);
+        return ((int)Math.Round(-counterclockwise / 90.0) * 90 % 360 + 360) % 360;
     }
 
     private static bool IsCoverArt(JsonElement stream) =>

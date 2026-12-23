@@ -10,10 +10,11 @@ namespace ContextConverter.App;
 public sealed class JobRow(Job job) : INotifyPropertyChanged
 {
     public Job Job { get; } = job;
-    public string FileName { get; } = Path.GetFileName(job.Input);
+    public string FileName => Job.Inputs.Count == 1 ? Path.GetFileName(Job.Input) : $"{Job.Inputs.Count} files";
     public string Target { get; } = ConversionActions.IsWidescreen(job.Action)
         ? $"→ 16:9, {ConversionActions.Label(job.Action)}"
         : job.Action == ActionId.ExtractImages ? "→ images"
+        : job.Action == ActionId.Combine ? "→ presentation"
         : $"→ {ConversionActions.Label(job.Action)["To ".Length..]}";
 
     public double Progress => Job.Progress;
@@ -80,7 +81,7 @@ public sealed class QueueViewModel : INotifyPropertyChanged
     public bool HasOutput => LastOutput is not null;
     public string CloseLabel => IsFinished ? "Close" : "Cancel";
     public Visibility VideoVisibility =>
-        Rows.Any(r => ConversionActions.IsVideo(r.Job.Action)) ? Visibility.Visible : Visibility.Collapsed;
+        Rows.Any(r => ConversionActions.IsVideo(r.Job.Action) || r.Job.Action == ActionId.Combine && r.Job.Inputs.Any(ConversionActions.IsVideoFile)) ? Visibility.Visible : Visibility.Collapsed;
     public Visibility DetailsVisibility =>
         Rows.Any(r => r.Job.State == JobState.Failed) ? Visibility.Visible : Visibility.Collapsed;
 

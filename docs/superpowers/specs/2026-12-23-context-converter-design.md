@@ -159,6 +159,17 @@ PPSX and PPS follow the PPTX and PPT rows. If both programs are installed, Power
 - **What pictures lose:** animations, links, embedded audio and video, speaker notes and searchable text. The progress window says so whenever this path is used.
 - Password-protected files fail with a clear message.
 
+### Combining images and videos (asked for by the user 2026-12-23)
+
+"Combine into presentation" is offered for images and videos. It makes `Presentation.pptx` from the whole selection. The rest are my calls:
+
+- One file per 16:9 slide, in the order Explorer sorts names, whole and centred on black.
+- JPG, PNG and GIF go in unchanged; other images become PNG. The slide does the turning for rotated photos, because PowerPoint ignores their rotation tag.
+- H.264 videos keep their picture unchanged. MP4s with AAC sound are copied as they are, others are repackaged. Rotation marks are removed and the slide turns the video, because PowerPoint 2013 ignores them. WMV stays. Everything else becomes H.264.
+- Videos start when their slide appears.
+- Slides are made physically larger for large images, so PowerPoint does not shrink them on a later save.
+- Files that can't be read are left out and named. A selection is complete when no file has arrived for 1.5 seconds and no other copy of the app is starting.
+
 ### Extracting images
 
 - PPTX, PPSX and ODP are zip files: copy the original image files out unchanged.
