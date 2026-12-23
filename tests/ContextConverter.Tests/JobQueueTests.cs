@@ -54,6 +54,39 @@ public sealed class JobQueueTests : IDisposable
         Assert.Equal(3, most);
     }
 
+    private sealed class OneAtATime(TaskCompletionSource release) : IConverter
+    {
+        private int _running;
+        public int Most { get; private set; }
+        public int MaxParallel => 1;
+        public bool Handles(ActionId id) => ConversionActions.IsVideo(id);
+        public async Task<ConversionResult> ConvertAsync(string input, ActionId id, IProgress<double> progress, CancellationToken ct)
+        {
+            Most = Math.Max(Most, Interlocked.Increment(ref _running));
+            await release.Task;
+            Interlocked.Decrement(ref _running);
+            return new(input, []);
+        }
+    }
+
+    [Fact]
+    public async Task Videos_run_one_at_a_time_without_holding_up_images()
+    {
+        var release = new TaskCompletionSource();
+        var video = new OneAtATime(release);
+        var queue = new JobQueue([video, new FakeConverter((input, _) => Ok(input))], 3);
+        for (var i = 0; i < 4; i++) queue.Add(NewFile($"{i}.mp4"), ActionId.ToH264);
+        var image = queue.Add(NewFile("photo.png"), ActionId.ToJpg);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!image.IsFinished && clock.Elapsed < Limit) await Task.Delay(5);
+        Assert.Equal(JobState.Done, image.State); // finished while the first video was still going
+
+        release.SetResult();
+        await queue.WhenIdleAsync().WaitAsync(Limit);
+        Assert.Equal(1, video.Most);
+    }
+
     [Fact]
     public async Task Cancel_stops_running_and_waiting_jobs_and_later_jobs_still_run()
     {
@@ -82,6 +115,7 @@ public sealed class JobQueueTests : IDisposable
     [Theory]
     [InlineData("notes.txt", "This file type doesn't work with this action.")]
     [InlineData("photo.jpg", "This file is already in that format.")]
+    [InlineData("clip.mp4", "This file type doesn't work with this action.")]
     public async Task Files_that_do_not_fit_are_skipped(string name, string message)
     {
         var queue = Queue(1, (_, _) => throw new InvalidOperationException("must not run"));

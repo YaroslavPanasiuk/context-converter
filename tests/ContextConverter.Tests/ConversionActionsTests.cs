@@ -24,6 +24,13 @@ public class ConversionActionsTests
         Assert.Equal(9, ConversionActions.For(extension).Count);
 
     [Theory]
+    [InlineData(".mp4")]
+    [InlineData(".MOV")]
+    [InlineData(".ts")]
+    public void Videos_always_offer_all_four_codecs(string extension) =>
+        Assert.Equal([ActionId.ToH264, ActionId.ToH265, ActionId.ToAv1, ActionId.ToVp9], ConversionActions.For(extension));
+
+    [Theory]
     [InlineData(".TXT")]
     [InlineData("")]
     public void Unsupported_types_offer_nothing(string extension) =>

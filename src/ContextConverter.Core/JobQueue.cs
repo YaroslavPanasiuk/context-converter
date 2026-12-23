@@ -35,7 +35,8 @@ public sealed class Job(string input, ActionId action)
 public sealed class JobQueue(IReadOnlyList<IConverter> converters, int parallelism, Action<string>? log = null)
 {
     private readonly Lock _gate = new();
-    private readonly Queue<Job> _waiting = [];
+    private readonly List<Job> _waiting = [];
+    private readonly List<IConverter> _busy = []; // one entry per running job
     private readonly HashSet<Job> _unfinished = [];
     private readonly List<Job> _all = [];
     private TaskCompletionSource _idle = Completed();
@@ -66,7 +67,7 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
             _unfinished.Add(job);
             _all.Add(job);
             _observer?.Invoke(job);
-            _waiting.Enqueue(job);
+            _waiting.Add(job);
         }
         StartNext();
         return job;
@@ -88,12 +89,20 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
             Job job;
             lock (_gate)
             {
-                if (_running >= parallelism || !_waiting.TryDequeue(out job!)) return;
+                if (_running >= parallelism) return;
+                // The first job whose converter has room, so a long video doesn't hold up images behind it.
+                var next = _waiting.FindIndex(j => ConverterFor(j) is not { } c || _busy.Count(b => b == c) < c.MaxParallel);
+                if (next < 0) return;
+                job = _waiting[next];
+                _waiting.RemoveAt(next);
                 _running++;
+                if (ConverterFor(job) is { } converter) _busy.Add(converter);
             }
             _ = Task.Run(() => RunAsync(job));
         }
     }
+
+    private IConverter? ConverterFor(Job job) => converters.FirstOrDefault(c => c.Handles(job.Action));
 
     private async Task RunAsync(Job job)
     {
@@ -114,6 +123,7 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
             lock (_gate)
             {
                 _running--;
+                if (ConverterFor(job) is { } converter) _busy.Remove(converter);
                 _unfinished.Remove(job);
                 if (_unfinished.Count == 0) _idle.TrySetResult();
             }
@@ -126,19 +136,18 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
         var ct = job.Cancellation.Token;
         ct.ThrowIfCancellationRequested();
 
-        var offered = ConversionActions.For(Path.GetExtension(job.Input));
-        if (!offered.Contains(job.Action))
+        var extension = Path.GetExtension(job.Input);
+        if (!ConversionActions.For(extension).Contains(job.Action))
         {
-            job.Set(JobState.Skipped, offered.Count == 0
-                ? "This file type doesn't work with this action."
-                : "This file is already in that format.");
+            job.Set(JobState.Skipped, ConversionActions.IsOwnFormat(extension, job.Action)
+                ? "This file is already in that format."
+                : "This file type doesn't work with this action.");
             return;
         }
         if (!File.Exists(job.Input)) throw new ConversionException("This file no longer exists.");
 
         job.Set(JobState.Running);
-        var converter = converters.First(c => c.Handles(job.Action));
-        var result = await converter.ConvertAsync(job.Input, job.Action, new DirectProgress(job.Report), ct);
+        var result = await ConverterFor(job)!.ConvertAsync(job.Input, job.Action, new DirectProgress(job.Report), ct);
         job.Set(result.Skipped ? JobState.Skipped : JobState.Done,
             result.Notes.Count == 0 ? null : string.Join(" ", result.Notes), result.OutputPath);
     }

@@ -11,7 +11,7 @@ public static class MenuRegistration
     public static void Register(RegistryKey classesRoot, string exePath)
     {
         Unregister(classesRoot);
-        foreach (var extension in ConversionActions.ImageExtensions)
+        foreach (var extension in ConversionActions.AllExtensions)
         {
             using var menu = classesRoot.CreateSubKey($@"{ShellPath(extension)}\{VerbName}");
             Submenu(menu, "Convert");
@@ -22,6 +22,7 @@ public static class MenuRegistration
             foreach (var action in actions.Where(a => !ConversionActions.IsWidescreen(a)))
                 Command(menu, $@"shell\{(int)action + 10}_{action}", action, exePath);
 
+            if (!actions.Any(ConversionActions.IsWidescreen)) continue;
             using var fit = menu.CreateSubKey(@"shell\90_Fit");
             Submenu(fit, "Fit to 16:9 (blurred)");
             foreach (var action in actions.Where(ConversionActions.IsWidescreen))
@@ -31,7 +32,7 @@ public static class MenuRegistration
 
     public static void Unregister(RegistryKey classesRoot)
     {
-        foreach (var extension in ConversionActions.ImageExtensions)
+        foreach (var extension in ConversionActions.AllExtensions)
         {
             using (var shell = classesRoot.OpenSubKey(ShellPath(extension), writable: true))
             {

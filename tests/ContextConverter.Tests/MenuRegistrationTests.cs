@@ -55,11 +55,18 @@ public sealed class MenuRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void Every_image_type_gets_a_menu()
+    public void Every_type_gets_a_menu()
     {
         MenuRegistration.Register(_root, Exe);
         using var types = _root.OpenSubKey("SystemFileAssociations")!;
-        Assert.Equal(ConversionActions.ImageExtensions.Order(), types.GetSubKeyNames().Order());
+        Assert.Equal(ConversionActions.AllExtensions.Order(), types.GetSubKeyNames().Order());
+    }
+
+    [Fact]
+    public void Videos_get_their_own_entries()
+    {
+        MenuRegistration.Register(_root, Exe);
+        Assert.Equal(["To H.264 (MP4)", "To H.265 (MP4)", "To AV1 (MP4)", "To VP9 (WebM)"], Labels(Menu(".mov")));
     }
 
     [Fact]
