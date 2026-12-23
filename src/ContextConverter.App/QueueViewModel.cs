@@ -1,0 +1,61 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
+using ContextConverter.Core;
+
+namespace ContextConverter.App;
+
+/// <summary>One line in the window.</summary>
+public sealed class JobRow(Job job) : INotifyPropertyChanged
+{
+    public Job Job { get; } = job;
+    public string FileName { get; } = Path.GetFileName(job.Input);
+    public string Target { get; } = ConversionActions.IsWidescreen(job.Action)
+        ? $"→ 16:9, {ConversionActions.Label(job.Action)}"
+        : $"→ {ConversionActions.Label(job.Action)["To ".Length..]}";
+
+    public double Progress => Job.Progress;
+    public string? Message => Job.Message;
+    public Visibility BarVisibility => Job.State == JobState.Running ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MessageVisibility => Message is null ? Visibility.Collapsed : Visibility.Visible;
+    public string StateText => Job.State switch
+    {
+        JobState.Waiting => "Waiting",
+        JobState.Running => $"{Job.Progress:P0}",
+        JobState.Done => "Done",
+        JobState.Skipped => "Skipped",
+        JobState.Failed => "Failed",
+        _ => "Cancelled",
+    };
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public void Refresh() => PropertyChanged?.Invoke(this, new(null));
+}
+
+/// <summary>Mirrors the queue on the window's thread.</summary>
+public sealed class QueueViewModel : INotifyPropertyChanged
+{
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+
+    public QueueViewModel(JobQueue queue) => queue.Observe(job =>
+    {
+        var row = new JobRow(job);
+        job.Changed += () => _dispatcher.BeginInvoke(() => { row.Refresh(); Refresh(); });
+        _dispatcher.BeginInvoke(() => { Rows.Add(row); Refresh(); });
+    });
+
+    public ObservableCollection<JobRow> Rows { get; } = [];
+
+    public bool IsFinished => Rows.Count > 0 && Rows.All(r => r.Job.IsFinished);
+    public bool IsCleanFinish => IsFinished && Rows.All(r => r.Job is { State: JobState.Done, Message: null });
+    public string Summary => $"{Rows.Count(r => r.Job.IsFinished)} of {Rows.Count} finished";
+    public string? LastOutput => Rows.LastOrDefault(r => r.Job.OutputPath is not null)?.Job.OutputPath;
+    public bool HasOutput => LastOutput is not null;
+    public string CloseLabel => IsFinished ? "Close" : "Cancel";
+    public Visibility DetailsVisibility =>
+        Rows.Any(r => r.Job.State == JobState.Failed) ? Visibility.Visible : Visibility.Collapsed;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Refresh() => PropertyChanged?.Invoke(this, new(null));
+}

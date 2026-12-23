@@ -6,10 +6,17 @@
     <RootNamespace>ContextConverter.App</RootNamespace>
     <AssemblyTitle>Context Converter</AssemblyTitle>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>ContextConverter.App.Program</StartupObject>
     <!-- WPF's built-in Windows 11 theme is still marked experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Resource Include="app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ContextConverter.Core\ContextConverter.Core.csproj" />
