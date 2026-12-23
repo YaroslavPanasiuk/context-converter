@@ -2,7 +2,9 @@
 
 Convert files from the right-click menu in Windows File Explorer.
 
-**Status:** early development. Images, videos and presentations all work.
+[**Download the latest version**](https://github.com/YaroslavPanasiuk/context-converter/releases/latest) (Windows 10 22H2 or Windows 11, 64-bit)
+
+![The Context Converter window converting images, a video and a presentation](docs/images/window.png)
 
 ## What it does
 
@@ -36,13 +38,35 @@ Results are saved next to the original. Nothing is ever overwritten.
 
 ## Install
 
-Needs Windows 10 22H2 or Windows 11, 64-bit. There is no release yet; see "Build" below.
+1. Download `ContextConverter-…-setup.exe` from the [latest release](https://github.com/YaroslavPanasiuk/context-converter/releases/latest) and run it.
+2. The installer isn't signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**. To check your download first, compare its SHA-256 with `SHA256SUMS.txt` on the release page:
 
-The installer adds the right-click entries for your account only and needs no administrator rights. Uninstall from Windows Settings to remove everything.
+   ```powershell
+   Get-FileHash .\ContextConverter-*-setup.exe
+   ```
+
+The installer adds the right-click entries for your account only and needs no administrator rights.
+
+To remove everything, uninstall Context Converter in Windows Settings. LibreOffice, if you installed it, stays.
 
 ## Privacy
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Your files never leave your PC. The app uses the internet only to download LibreOffice from The Document Foundation, and only after you agree.
+
+## Code signing policy
+
+Releases are not signed yet. The plan is to apply for free code signing from [SignPath Foundation](https://signpath.org).
+
+- Releases are built by GitHub Actions from the source code in this repository, never on a personal PC.
+- Committer, reviewer and approver: [YaroslavPanasiuk](https://github.com/YaroslavPanasiuk)
+- Changes proposed by other people are reviewed before they are merged. Every release is approved by hand.
+- Privacy: see [Privacy](#privacy) above.
+
+## Problems and ideas
+
+Please [open an issue](https://github.com/YaroslavPanasiuk/context-converter/issues). If a conversion failed, the **Details** button opens a log that helps. It contains file names, so look through it before you share it.
 
 ## Build
 
@@ -52,7 +76,9 @@ Install the .NET 10 SDK and Inno Setup 6, then run the script below. The first r
 .\build.ps1
 ```
 
-The installer appears in `artifacts`.
+The installer appears in `artifacts`. Tests that need PowerPoint or LibreOffice are skipped if those aren't installed.
+
+To make a release, change the version in `Directory.Build.props`, add notes in `docs/releases`, then push a tag such as `v0.5.0`. GitHub builds and tests it, and prepares a draft release to publish by hand.
 
 ## Licence
 

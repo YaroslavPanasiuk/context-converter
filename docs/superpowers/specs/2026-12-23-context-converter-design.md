@@ -225,7 +225,7 @@ Licence: MIT for our code (my call). FFmpeg stays a separate program under its G
 |---|---|
 | MIT licence, README describing every feature, third-party licence list | Have a GitHub account with two-factor sign-in |
 | "Code signing policy" section with SignPath's required wording, team roles and privacy statement | Approve making the repository public |
-| Build and release workflow, with consistent product name and version on our files | Approve publishing release 0.1 (unsigned) |
+| Build and release workflow, with consistent product name and version on our files | Approve publishing the first release, 0.5.0 (unsigned) |
 | Signing step, switched off until approved | Apply at https://signpath.org/apply and accept its terms |
 | Draft answers for the application | Add the SignPath key to GitHub's secrets, then approve each signing |
 
@@ -238,7 +238,7 @@ If SignPath refuses, the app still ships unsigned, and nothing else in this desi
 1. App skeleton, menu, queue, image conversion, 16:9 blur, and a working installer.
 2. Video.
 3. Presentations and image extraction, starting with the PowerPoint PDF photo-quality test.
-4. Public repository, automated builds, unsigned release 0.1.
+4. Public repository, automated builds, unsigned release 0.5.0.
 5. SignPath application, then the first signed release.
 
 Each stage ends with something installable.
