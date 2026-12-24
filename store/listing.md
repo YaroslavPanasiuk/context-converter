@@ -105,8 +105,8 @@ If this is left empty, Microsoft's standard terms apply, and those conflict with
 ## Images
 
 - `store/images/tile-300.png`: app tile icon, 300 x 300.
-- Screenshots, still to be made: PNG, at least 1366 x 768. One is required, and four are recommended:
-  1. The right-click menu on a photo, with Convert open
-  2. The window converting several files
-  3. A photo before and after "Fit to 16:9"
-  4. A combined presentation
+- Screenshots, in this order, all 1366 x 768:
+  1. `store/images/1-menu.png`: "Right-click your files and choose Convert"
+  2. `store/images/2-progress.png`: "Convert several files at once"
+  3. `store/images/3-widescreen.png`: "Fit any photo to 16:9 with a blurred background"
+  4. `store/images/4-start.png`: "Images, videos and presentations"

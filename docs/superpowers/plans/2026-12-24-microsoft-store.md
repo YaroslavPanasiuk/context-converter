@@ -30,12 +30,12 @@
 - [x] **6. Package.** `store/AppxManifest.xml` as a template, icons drawn from `app.ico`'s artwork, and `build.ps1 -Store`, which makes `artifacts/ContextConverter-<version>.msix` from the same published files as the installer. Identity comes from `store/identity.json`, with placeholders until the user has an account.
   - Checked 2026-12-24 with the package installed on this PC: the menu through Windows' own process, and image, 16:9, video, combine, PDF to PPTX and PPTX to PDF conversions. The log goes to the package's folder, and nothing is left after removal. The user then tried the real menu in Explorer on Windows 11, and it works.
   - Found on the way: a file could be sent to a PowerPoint that was still closing, and wait five minutes. Fixed for both versions.
-- [ ] **7. GitHub build.** Make the package, install it on the clean PC, convert a photo and a video and combine them, remove it, and check that nothing is left. The package is attached to the build but not to the public release, because it can't be installed without Microsoft's signature.
-  - Written 2026-12-24, together with Microsoft's certification kit, which needs administrator rights and so can't run here. Neither has run yet.
+- [x] **7. GitHub build.** Make the package, install it on the clean PC, convert a photo and a video and combine them, remove it, and check that nothing is left. The package is attached to the build but not to the public release, because it can't be installed without Microsoft's signature.
+  - Passed on GitHub 2026-12-24, with Microsoft's certification kit: overall PASS. Its optional "Blocked executables" check lists the parts that can start other programs, which the app needs for FFmpeg and LibreOffice.
 - [x] **8. Licence duties.** `tools/get-sources.ps1` fetches the FFmpeg, x264 and x265 sources in the versions the bundled build names, checked by hash, and the release job attaches them.
   - The bundled x265 comes from the fork `jpsdr/x265`, not the original. The app now also carries FFmpeg's README, which lists the exact version of every other library.
-- [ ] **9. Project page and listing.** Correct the signing section. Write `store/listing.md`: description that starts with the PowerPoint/LibreOffice requirement, licence terms, privacy link, the reason for full trust, and screenshots of at least 1366 x 768.
-  - Done except the screenshots, which need the user's screen.
+- [x] **9. Project page and listing.** Correct the signing section. Write `store/listing.md`: description that starts with the PowerPoint/LibreOffice requirement, licence terms, privacy link, the reason for full trust, and screenshots of at least 1366 x 768.
+  - Screenshots taken on Windows 11 with drawn sample pictures. They showed that the progress window could open behind Explorer; it now comes to the front once when it opens and when files are added.
 - [ ] **10. Full check** on this PC: everything under "How we know it works" in the spec, including the App Certification Kit. Then version 1.0.0, and hand over to the user.
 
 ## Most likely to go wrong for real people
