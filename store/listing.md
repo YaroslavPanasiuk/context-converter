@@ -4,8 +4,8 @@ Text to paste into Partner Center. The limits and rules were read on Microsoft's
 
 ## Before the package is final
 
-1. Open an individual developer account and reserve the name **Context Converter**.
-2. Partner Center then shows three values under *Product identity*. Put them in `store/identity.json`: `Name`, `Publisher` (starts with `CN=`) and `PublisherDisplayName`, exactly as shown.
+1. Done 2026-12-24: the account and the name **Context Converter** exist. The product has to be the type **MSIX or PWA app**. "EXE or MSI app" takes only signed installers.
+2. Done: `store/identity.json` holds the values from the product's *Product identity* page. They must match exactly, or the upload is refused.
 3. The version in `Directory.Build.props` is 1.0.0. Raise it for every later upload. The Store doesn't accept versions that start with 0.
 4. Let GitHub build it, and upload the `.msix` file from that build.
 5. When submitting, choose to publish by hand after certification. Publish the same version's GitHub release first, because the licence terms below point there for FFmpeg's source code.
