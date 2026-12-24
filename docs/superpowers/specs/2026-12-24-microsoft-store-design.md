@@ -46,14 +46,17 @@ Windows 11, right-click photo.jpg
   Convert              >  To PNG
   ...                     To WebP
   Show more options       ...
-                          Fit to 16:9 (blurred)  >  Original size | 1080p | 4K
+                          -----
+                          Fit to 16:9, original size
+                          Fit to 16:9, 1080p
+                          Fit to 16:9, 4K
                           -----
                           Combine into presentation
 ```
 
 - Same entries, names and order as now, chosen by file type.
 - With mixed file types, the menu follows the file that was clicked, if Windows allows it. Files that don't fit the chosen action are skipped and listed, as now.
-- If Windows 11 doesn't allow a submenu inside this menu, the three entries become "Fit to 16:9, original size", "Fit to 16:9, 1080p" and "Fit to 16:9, 4K". (my call)
+- The three 16:9 sizes are listed directly, because Windows 11 doesn't open a submenu inside this menu (tried on 2026-12-24).
 - On Windows 10 the entry is in the normal right-click menu.
 
 ### Opening the app from the Start menu

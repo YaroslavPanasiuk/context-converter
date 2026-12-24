@@ -14,9 +14,9 @@
 
 ## Tasks
 
-- [ ] **0. Risk test** (throwaway, outside the repository). A rough package around the published 0.5.0 app. Answers: menu in the main Windows 11 menu, submenu inside it, mixed selection, PowerPoint reading working files, LibreOffice running. `Invoke-CommandInDesktopPackage` runs the existing PowerPoint and LibreOffice tests as if they were the Store app. Tasks 2 and 5 depend on the answers.
+- [x] **0. Risk test** (throwaway, outside the repository). A rough package around the published 0.5.0 app. Answers: menu in the main Windows 11 menu, submenu inside it, mixed selection, PowerPoint reading working files, LibreOffice running. `Invoke-CommandInDesktopPackage` runs the existing PowerPoint and LibreOffice tests as if they were the Store app. Tasks 2 and 5 depend on the answers.
   - Answered 2026-12-24: all 7 PowerPoint and 5 LibreOffice tests pass with the package's identity. Files in `%TEMP%` are visible to other programs; new folders directly under `%LOCALAPPDATA%` are not; the package's `LocalState` is.
-  - Still open: the three menu questions.
+  - Answered by the user on Windows 11: the menu appears in the main right-click menu, also for a mixed selection. A submenu inside it doesn't open, so the three 16:9 sizes are listed directly.
 - [ ] **1. Whole selections.**
   - `JobQueue.Add(IReadOnlyList<string> inputs, ActionId action)`: for `Combine`, one job that starts without the settling wait; otherwise one job per file, in order.
   - `InstanceChannel.Send(string name, ActionId action, IReadOnlyList<string> paths, TimeSpan timeout)`: a count, then the paths.
