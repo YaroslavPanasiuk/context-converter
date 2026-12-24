@@ -5,12 +5,12 @@ namespace ContextConverter.Core;
 public enum JobState { Waiting, Running, Done, Skipped, Failed, Cancelled }
 
 /// <summary>What to do with one file, or with several that make one result. Properties change on background threads.</summary>
-public sealed class Job(string input, ActionId action)
+public sealed class Job(IReadOnlyList<string> inputs, ActionId action)
 {
-    public string Input { get; } = input;
+    public string Input { get; } = inputs[0];
 
     /// <summary>All the files. Grows until the whole selection has arrived.</summary>
-    public IReadOnlyList<string> Inputs { get; private set; } = [input];
+    public IReadOnlyList<string> Inputs { get; private set; } = inputs;
     public ActionId Action { get; } = action;
     public JobState State { get; private set; } = JobState.Waiting;
     public double Progress { get; private set; }
@@ -77,10 +77,17 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
 
     public bool IsIdle { get { lock (_gate) return _unfinished.Count == 0; } }
 
-    public Job Add(string input, ActionId action)
+    public void Add(Selection selection)
     {
-        var job = new Job(input, action);
-        var collect = action == ActionId.Combine;
+        if (selection.Files.Count == 0) return;
+        if (selection is { IsWhole: true, Action: ActionId.Combine }) Add(new Job(selection.Files, selection.Action), collect: false);
+        else foreach (var file in selection.Files) Add(file, selection.Action);
+    }
+
+    public Job Add(string input, ActionId action) => Add(new Job([input], action), collect: action == ActionId.Combine);
+
+    private Job Add(Job job, bool collect)
+    {
         lock (_gate)
         {
             if (collect)
@@ -88,7 +95,7 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
                 _lastArrival = Stopwatch.GetTimestamp();
                 if (_collecting is { } open)
                 {
-                    open.Include(input);
+                    open.Include(job.Input);
                     return open;
                 }
                 _collecting = job;
@@ -193,6 +200,8 @@ public sealed class JobQueue(IReadOnlyList<IConverter> converters, int paralleli
             return;
         }
         var extension = Path.GetExtension(job.Input);
+        if (!Path.IsPathFullyQualified(job.Input))
+            throw new ConversionException("This file isn't in a normal folder. Copy it to this PC first.");
         if (!ConversionActions.For(extension).Contains(job.Action))
         {
             job.Set(JobState.Skipped, ConversionActions.IsOwnFormat(extension, job.Action)
