@@ -1,6 +1,6 @@
 # Microsoft Store version: design
 
-Date: 2026-12-24. Status: waiting for approval. Adds to [the original design](2026-12-23-context-converter-design.md), which still applies unless this document says otherwise.
+Date: 2026-12-24. Status: approved. Adds to [the original design](2026-12-23-context-converter-design.md), which still applies unless this document says otherwise.
 
 Items marked **(my call)** were filled in by Claude and not discussed. Correct any of them.
 
