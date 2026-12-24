@@ -37,6 +37,8 @@
 - [x] **9. Project page and listing.** Correct the signing section. Write `store/listing.md`: description that starts with the PowerPoint/LibreOffice requirement, licence terms, privacy link, the reason for full trust, and screenshots of at least 1366 x 768.
   - Screenshots taken on Windows 11 with drawn sample pictures. They showed that the progress window could open behind Explorer; it now comes to the front once when it opens and when files are added.
 - [ ] **10. Full check** on this PC: everything under "How we know it works" in the spec, including the App Certification Kit. Then version 1.0.0, and hand over to the user.
+  - Done for 1.0.0: all 189 tests, the package installed and removed, 45 mixed files and 1,000 files through the menu, and both versions converting at the same time.
+  - Left: the certification kit on the 1.0.0 build on GitHub, then the final package with the identity values from Partner Center.
 
 ## Most likely to go wrong for real people
 

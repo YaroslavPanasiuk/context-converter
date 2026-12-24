@@ -6,7 +6,7 @@ Text to paste into Partner Center. The limits and rules were read on Microsoft's
 
 1. Open an individual developer account and reserve the name **Context Converter**.
 2. Partner Center then shows three values under *Product identity*. Put them in `store/identity.json`: `Name`, `Publisher` (starts with `CN=`) and `PublisherDisplayName`, exactly as shown.
-3. Set the version in `Directory.Build.props` to 1.0.0 or higher. The Store doesn't accept versions that start with 0.
+3. The version in `Directory.Build.props` is 1.0.0. Raise it for every later upload. The Store doesn't accept versions that start with 0.
 4. Let GitHub build it, and upload the `.msix` file from that build.
 5. When submitting, choose to publish by hand after certification. Publish the same version's GitHub release first, because the licence terms below point there for FFmpeg's source code.
 
