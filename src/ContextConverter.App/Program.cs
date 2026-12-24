@@ -32,7 +32,7 @@ internal static class Program
                 using (var input = Console.OpenStandardInput())
                     return Convert(new Selection(action, Selection.ReadFiles(input), IsWhole: true));
             default:
-                ShowHelp();
+                ShowStart();
                 return args.Length == 0 ? 0 : 1;
         }
     }
@@ -97,9 +97,8 @@ internal static class Program
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ShowHelp() => MessageBox.Show(
-        "Right-click an image, video or presentation in File Explorer and choose Convert.\n\nOn Windows 11, it is under \"Show more options\".",
-        "Context Converter", MessageBoxButton.OK, MessageBoxImage.Information);
+    private static void ShowStart() =>
+        new Application { ThemeMode = ThemeMode.System }.Run(new StartWindow(AppFolders.IsPackaged));
 
     private static void ChangeMenu(Action<RegistryKey> change)
     {
