@@ -15,12 +15,14 @@
 ## Tasks
 
 - [ ] **0. Risk test** (throwaway, outside the repository). A rough package around the published 0.5.0 app. Answers: menu in the main Windows 11 menu, submenu inside it, mixed selection, PowerPoint reading working files, LibreOffice running. `Invoke-CommandInDesktopPackage` runs the existing PowerPoint and LibreOffice tests as if they were the Store app. Tasks 2 and 5 depend on the answers.
+  - Answered 2026-12-24: all 7 PowerPoint and 5 LibreOffice tests pass with the package's identity. Files in `%TEMP%` are visible to other programs; new folders directly under `%LOCALAPPDATA%` are not; the package's `LocalState` is.
+  - Still open: the three menu questions.
 - [ ] **1. Whole selections.**
   - `JobQueue.Add(IReadOnlyList<string> inputs, ActionId action)`: for `Combine`, one job that starts without the settling wait; otherwise one job per file, in order.
   - `InstanceChannel.Send(string name, ActionId action, IReadOnlyList<string> paths, TimeSpan timeout)`: a count, then the paths.
   - `Program`: `--action <ActionId> --files-from-input` reads UTF-8 paths, each ended by a zero byte, from standard input. The old form stays.
   - Tests: 1,000 paths of 250 characters with Ukrainian letters arrive complete and in order; a combined job gets all its files at once; input that ends early or is empty converts nothing and doesn't crash.
-- [ ] **2. Real locations.** `AppFolders` in Core: `IsPackaged`, `Data`, `Temp`. For a packaged app these are `LocalState` and `TempState` in its folder under `%LOCALAPPDATA%\Packages`; otherwise as today. `Log`, `Settings`, the LibreOffice profile and the three `CreateTempSubdirectory` calls use it. The queue's name gets `-Store` when packaged, and `OtherCopiesAreStarting` counts only copies running from the same folder.
+- [ ] **2. Real locations.** `AppFolders` in Core: `IsPackaged` and `Data`. For a packaged app, `Data` is `LocalState` in its folder under `%LOCALAPPDATA%\Packages`; otherwise as today. `Log`, `Settings` and the LibreOffice profile use it. Temporary folders stay as they are. The queue's name gets `-Store` when packaged, and `OtherCopiesAreStarting` counts only copies running from the same folder.
 - [ ] **3. LibreOffice message.** When packaged, `LibreOfficeOffer` says that LibreOffice is needed and offers to open `https://www.libreoffice.org/download/` in the browser. The file then fails with "Install LibreOffice, then convert this file again."
 - [ ] **4. Start window.** Replaces `ShowHelp`: how to use the app (wording differs between the two versions and Windows 10 and 11), the file types, the version, and links to the project page, licences and privacy statement. Closes with Escape. Check it in light and dark, and at 200% scaling.
 - [ ] **5. Menu component.** `src/ContextConverter.Menu`, C++, one class implementing `IExplorerCommand`, built with the static runtime. `tools/MenuTable`, a small .NET program, writes its table and the manifest's file types from `ConversionActions`. `Invoke` starts the app and writes the selection to its standard input.
