@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
@@ -19,12 +20,24 @@ public partial class QueueWindow : Window
         InitializeComponent();
         (_queue, _channel) = (queue, channel);
         DataContext = _view = new QueueViewModel(queue, options);
+        ContentRendered += (_, _) => Raise();
+        _view.Rows.CollectionChanged += (_, e) => { if (IsLoaded && e.Action == NotifyCollectionChangedAction.Add) Raise(); };
         _autoClose.Tick += (_, _) => { _autoClose.Stop(); if (_view.IsCleanFinish && _queue.IsIdle) Close(); };
         _view.PropertyChanged += (_, _) =>
         {
             _autoClose.Stop();
             if (_view.IsCleanFinish) _autoClose.Start();
         };
+    }
+
+    /// <summary>
+    /// Puts the window above the others once, without taking the keyboard. Otherwise files that join an open window
+    /// would be converted unseen behind Explorer.
+    /// </summary>
+    private void Raise()
+    {
+        Topmost = true;
+        Topmost = false;
     }
 
     protected override void OnClosing(CancelEventArgs e)
