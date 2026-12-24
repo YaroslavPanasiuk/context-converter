@@ -53,11 +53,11 @@ To remove everything, uninstall Context Converter in Windows Settings. LibreOffi
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-Your files never leave your PC. The app uses the internet only to download LibreOffice from The Document Foundation, and only after you agree.
+Your files never leave your PC. The app uses the internet only to download LibreOffice from The Document Foundation, and only after you agree. It collects nothing: no statistics, no accounts, no ads. Its settings and a log of failed conversions stay on your PC, and uninstalling removes them.
 
 ## Code signing policy
 
-Releases are not signed yet. The plan is to apply for free code signing from [SignPath Foundation](https://signpath.org).
+The installer isn't signed. Certificates cost money, and the free ones for open-source projects are for better-known projects than this one is so far. A version for the Microsoft Store, which Microsoft signs, is being prepared. The installer will stay available.
 
 - Releases are built by GitHub Actions from the source code in this repository, never on a personal PC.
 - Committer, reviewer and approver: [YaroslavPanasiuk](https://github.com/YaroslavPanasiuk)
@@ -76,10 +76,12 @@ Install the .NET 10 SDK and Inno Setup 6, then run the script below. The first r
 .\build.ps1
 ```
 
-The installer appears in `artifacts`. Tests that need PowerPoint or LibreOffice are skipped if those aren't installed.
+The installer appears in `artifacts`. `.\build.ps1 -Store` also makes the Microsoft Store package. That needs the C++ tools and Windows SDK from Visual Studio 2022 or its Build Tools.
+
+Tests that need PowerPoint or LibreOffice are skipped if those aren't installed.
 
 To make a release, change the version in `Directory.Build.props`, add notes in `docs/releases`, then push a tag such as `v0.5.0`. GitHub builds and tests it, and prepares a draft release to publish by hand.
 
 ## Licence
 
-[MIT](LICENSE). The bundled FFmpeg is a separate program under the GPL 3. Included software is listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+[MIT](LICENSE). The bundled FFmpeg is a separate program under the GPL 3, and releases from 1.0.0 on come with its source code. Included software is listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

@@ -38,7 +38,7 @@ jobs:
 
       - name: Build, test and package
         shell: powershell
-        run: .\build.ps1
+        run: .\build.ps1 -Store
 
       - name: Install, convert and uninstall on this clean PC
         shell: powershell
@@ -48,6 +48,29 @@ jobs:
         with:
           name: installer
           path: artifacts/ContextConverter-*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Install, convert and remove the Store version
+        shell: powershell
+        run: .\tools\check-package.ps1 -Package (Get-Item artifacts\ContextConverter-*.msix).FullName
+
+      # For uploading to the Microsoft Store. It can't be installed until Microsoft has signed it, so it isn't in the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-package
+          path: artifacts/ContextConverter-*.msix
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Get the source code of the bundled FFmpeg
+        shell: powershell
+        run: .\tools\get-sources.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources
+          path: artifacts/sources/*.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -68,12 +91,17 @@ jobs:
           name: installer
           path: release
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
+          path: release
+
       - name: Prepare the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd release
-          sha256sum *.exe | tee SHA256SUMS.txt
+          sha256sum *.exe *.tar.gz | tee SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "Context Converter ${GITHUB_REF_NAME#v}" \
-            --notes-file "../docs/releases/$GITHUB_REF_NAME.md" *.exe SHA256SUMS.txt
+            --notes-file "../docs/releases/$GITHUB_REF_NAME.md" *.exe *.tar.gz SHA256SUMS.txt
