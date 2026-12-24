@@ -74,7 +74,7 @@ public static class Menu
 
 $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $identity.Publisher -CertStoreLocation Cert:\CurrentUser\My
 $exported = "$root\artifacts\throwaway.cer"
-Export-Certificate $certificate -FilePath $exported | Out-Null
+Export-Certificate -Cert $certificate -FilePath $exported | Out-Null
 Import-Certificate $exported -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $signed = "$root\artifacts\signed-for-this-check.msix" # the original stays unsigned
 Copy-Item $Package $signed

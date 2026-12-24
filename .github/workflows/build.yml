@@ -4,7 +4,7 @@ name: Build
 
 on:
   push:
-    branches: [main, microsoft-store] # the second one until it is merged
+    branches: [main]
     tags: ['v*']
   pull_request:
 
