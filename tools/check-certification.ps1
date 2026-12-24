@@ -1,6 +1,7 @@
 # Runs Microsoft's Windows App Certification Kit, which the Store uses too, on the package that check-package.ps1 signed.
 # Needs administrator rights, so it runs on GitHub. The full report ends up in artifacts\certification.xml.
 $ErrorActionPreference = 'Stop'
+trap { "::error::$($_.Exception.Message -replace '\s+', ' ')"; break } # GitHub shows this on the build's page
 $root = Split-Path $PSScriptRoot
 $report = "$root\artifacts\certification.xml"
 $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"

@@ -3,6 +3,7 @@
 param([Parameter(Mandatory)][string]$Package)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+trap { "::error::$($_.Exception.Message -replace '\s+', ' ')"; break } # GitHub shows this on the build's page
 if (-not $env:GITHUB_ACTIONS) { throw 'This check changes which certificates Windows trusts, so it runs only on GitHub.' }
 $root = Split-Path $PSScriptRoot
 $identity = Get-Content "$root\store\identity.json" -Raw | ConvertFrom-Json
