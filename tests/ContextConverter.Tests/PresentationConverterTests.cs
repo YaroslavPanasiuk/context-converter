@@ -89,6 +89,18 @@ public sealed class PowerPointTests : ConverterTestBase
     private static PresentationConverter PowerPoint => Converter(new PowerPointEngine(), null);
 
     [PowerPointFact]
+    public async Task Powerpoint_has_closed_by_the_time_a_conversion_ends()
+    {
+        // The next file could otherwise be sent to the PowerPoint that is closing, and wait forever.
+        var deck = RealDeck("deck.pptx", SmallPhoto);
+        for (var i = 0; i < 3; i++)
+        {
+            await new PowerPointEngine().SaveAsAsync(deck, Folder.File($"copy{i}.ppt"), default);
+            Assert.Empty(Process.GetProcessesByName("POWERPNT"));
+        }
+    }
+
+    [PowerPointFact]
     public async Task Pdf_keeps_its_text_and_shows_photos_at_full_picture_quality()
     {
         var result = await Run(PowerPoint, RealDeck("deck.pptx", BigPhoto, hiddenSlide: true), ActionId.ToPdf);

@@ -9,8 +9,14 @@ Licensed under the GNU General Public License, version 3. The full text is in
 ffmpeg\LICENSE.txt. It is an unmodified build by Gyan Doshi that includes x264,
 x265, SVT-AV1, libvpx, Opus and other libraries.
 
-Source code: https://github.com/FFmpeg/FFmpeg/tree/n9.1
-This build and its library versions: https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+Source code, also attached to each release of Context Converter from 1.0.0 on:
+https://github.com/YaroslavPanasiuk/context-converter/releases
+  FFmpeg  https://github.com/FFmpeg/FFmpeg/tree/74e4393595cf2b5857f0da925c4e0dd74ea306e5
+  x264    https://code.videolan.org/videolan/x264/-/tree/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee
+  x265    https://github.com/jpsdr/x265/tree/0aa4121746654e88564d0dfa16143f60ad6eabff
+ffmpeg\README.txt lists the exact version of every other library in this build
+and how it was configured.
+This build: https://github.com/GyanD/codexffmpeg/releases/tag/9.1
 
 
 ==============================================================================

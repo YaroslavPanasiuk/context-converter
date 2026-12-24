@@ -3,7 +3,7 @@ using System.IO.Pipes;
 namespace ContextConverter.Core.Shell;
 
 /// <summary>
-/// Explorer starts one process per selected file. The first owns the channel; the rest send it their file and exit.
+/// Explorer can start one process per selected file. The first owns the channel; the rest send it their files and exit.
 /// </summary>
 public sealed class InstanceChannel : IDisposable
 {
@@ -14,14 +14,14 @@ public sealed class InstanceChannel : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task[] _listeners;
 
-    private InstanceChannel(Mutex ownership, string name, Action<ActionId, string> received)
+    private InstanceChannel(Mutex ownership, string name, Action<Selection> received)
     {
         _ownership = ownership;
         _listeners = [.. Enumerable.Range(0, Listeners).Select(_ => Task.Run(() => ListenAsync(name, received)))];
     }
 
     /// <returns>Null if another instance is the owner.</returns>
-    public static InstanceChannel? TryBecomeOwner(string name, Action<ActionId, string> received)
+    public static InstanceChannel? TryBecomeOwner(string name, Action<Selection> received)
     {
         // Ownership is the mutex existing, not being held, so it isn't tied to one thread.
         var mutex = new Mutex(initiallyOwned: false, name, out var createdNew);
@@ -30,16 +30,18 @@ public sealed class InstanceChannel : IDisposable
         return null;
     }
 
-    /// <returns>True once the owner has taken the file.</returns>
-    public static bool Send(string name, ActionId action, string path, TimeSpan timeout)
+    /// <returns>True once the owner has taken the files.</returns>
+    public static bool Send(string name, Selection selection, TimeSpan timeout)
     {
         try
         {
             using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
             pipe.Connect(timeout);
-            using var writer = new BinaryWriter(pipe, System.Text.Encoding.UTF8, leaveOpen: true);
-            writer.Write((int)action);
-            writer.Write(path);
+            using var writer = new BinaryWriter(new BufferedStream(pipe, 1 << 16), System.Text.Encoding.UTF8);
+            writer.Write((int)selection.Action);
+            writer.Write(selection.IsWhole);
+            writer.Write(selection.Files.Count);
+            foreach (var file in selection.Files) writer.Write(file);
             writer.Flush();
             return pipe.ReadByte() == 1;
         }
@@ -57,7 +59,7 @@ public sealed class InstanceChannel : IDisposable
         _stop.Dispose();
     }
 
-    private async Task ListenAsync(string name, Action<ActionId, string> received)
+    private async Task ListenAsync(string name, Action<Selection> received)
     {
         while (!_stop.IsCancellationRequested)
         {
@@ -73,9 +75,11 @@ public sealed class InstanceChannel : IDisposable
                 using var _ = limit.Token.Register(pipe.Dispose);
                 using var reader = new BinaryReader(pipe, System.Text.Encoding.UTF8, leaveOpen: true);
                 var action = (ActionId)reader.ReadInt32();
-                var path = reader.ReadString();
+                var isWhole = reader.ReadBoolean();
+                var files = new List<string>();
+                for (var left = reader.ReadInt32(); left > 0; left--) files.Add(reader.ReadString());
                 if (!Enum.IsDefined(action)) continue;
-                received(action, path);
+                received(new Selection(action, files, isWhole));
                 pipe.WriteByte(1);
                 pipe.WaitForPipeDrain();
             }

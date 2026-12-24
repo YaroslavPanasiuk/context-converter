@@ -35,7 +35,9 @@ public static class ConversionActions
     public static IReadOnlyList<string> VideoExtensions { get; } =
         [".mp4", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".m4v", ".mpg", ".ts"];
 
-    public static IReadOnlyList<string> AllExtensions { get; } = [.. ImageExtensions, .. VideoExtensions, .. OwnDeckFormat.Keys];
+    public static IReadOnlyList<string> PresentationExtensions { get; } = [.. OwnDeckFormat.Keys];
+
+    public static IReadOnlyList<string> AllExtensions { get; } = [.. ImageExtensions, .. VideoExtensions, .. PresentationExtensions];
 
     /// <summary>What to offer for a file type. A video's codec can't be known from its name, so all are offered.</summary>
     public static IReadOnlyList<ActionId> For(string extension)

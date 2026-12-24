@@ -5,7 +5,7 @@ namespace ContextConverter.Core;
 /// <summary>The few choices the app remembers.</summary>
 public sealed record Settings(bool UseGraphicsCard = true)
 {
-    public static string DefaultPath { get; } = Path.Combine(Path.GetDirectoryName(Log.FilePath)!, "settings.json");
+    public static string DefaultPath { get; } = Path.Combine(AppFolders.Data, "settings.json");
 
     /// <summary>Missing or unreadable settings simply mean the defaults.</summary>
     public static Settings Load(string path)

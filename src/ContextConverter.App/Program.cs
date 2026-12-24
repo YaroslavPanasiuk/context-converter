@@ -28,17 +28,21 @@ internal static class Program
                 ChangeMenu(MenuRegistration.Unregister);
                 return 0;
             case ["--action", var name, var file] when Enum.TryParse<ActionId>(name, out var action) && Enum.IsDefined(action):
-                return Convert(action, Path.GetFullPath(file));
+                if (file != "--files-from-input") return Convert(new Selection(action, [Path.GetFullPath(file)], IsWhole: false));
+                using (var input = Console.OpenStandardInput())
+                    return Convert(new Selection(action, Selection.ReadFiles(input), IsWhole: true));
             default:
-                ShowHelp();
+                ShowStart();
                 return args.Length == 0 ? 0 : 1;
         }
     }
 
-    private static int Convert(ActionId action, string file)
+    private static int Convert(Selection selection)
     {
-        // One session, one owner: other people signed in to this PC have their own.
-        var name = $"ContextConverter-{Environment.UserName}-{Process.GetCurrentProcess().SessionId}";
+        if (selection.Files.Count == 0) return 1;
+
+        // One session, one owner: other people signed in to this PC have their own, and so does the Store version.
+        var name = $"ContextConverter-{Environment.UserName}-{Process.GetCurrentProcess().SessionId}{(AppFolders.IsPackaged ? "-Store" : "")}";
         var options = new Options();
         var offer = new LibreOfficeOffer();
         var ffmpeg = new FFmpegTools(Path.Combine(AppContext.BaseDirectory, "ffmpeg"));
@@ -51,11 +55,11 @@ internal static class Program
         InstanceChannel? channel = null;
         for (var clock = Stopwatch.StartNew(); clock.Elapsed < HandOverLimit;)
         {
-            channel = InstanceChannel.TryBecomeOwner(name, (a, path) => queue.Add(path, a));
+            channel = InstanceChannel.TryBecomeOwner(name, queue.Add);
             if (channel is not null) break;
-            if (InstanceChannel.Send(name, action, file, TimeSpan.FromSeconds(1))) return 0;
+            if (InstanceChannel.Send(name, selection, TimeSpan.FromSeconds(1))) return 0;
         }
-        ShowQueue(queue, options, offer, channel, action, file);
+        ShowQueue(queue, options, offer, channel, selection);
         return 0;
     }
 
@@ -63,32 +67,38 @@ internal static class Program
     {
         using var own = Process.GetCurrentProcess();
         var all = Process.GetProcessesByName(own.ProcessName);
-        try { return all.Any(p => p.Id != own.Id && p.SessionId == own.SessionId); }
+        try { return all.Any(p => p.Id != own.Id && p.SessionId == own.SessionId && PathOf(p) == Environment.ProcessPath); }
         finally { foreach (var p in all) p.Dispose(); }
+    }
+
+    /// <summary>Tells copies of this version from copies of the other one.</summary>
+    private static string? PathOf(Process process)
+    {
+        try { return process.MainModule?.FileName; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return null; } // it has just closed
     }
 
     private static PresentationConverter Presentations(LibreOfficeOffer offer)
     {
-        var profile = Path.Combine(Path.GetDirectoryName(Log.FilePath)!, "LibreOffice");
+        var profile = Path.Combine(AppFolders.Data, "LibreOffice");
         return new(PowerPointEngine.IsInstalled ? new PowerPointEngine() : null,
             () => LibreOfficeEngine.FindProgram() is { } program ? new LibreOfficeEngine(program, profile) : null, offer.MakeAsync);
     }
 
     // Kept separate so that instances which only hand over their file never load WPF.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ShowQueue(JobQueue queue, Options options, LibreOfficeOffer offer, InstanceChannel? channel, ActionId action, string file)
+    private static void ShowQueue(JobQueue queue, Options options, LibreOfficeOffer offer, InstanceChannel? channel, Selection selection)
     {
         var app = new Application { ThemeMode = ThemeMode.System };
         var window = new QueueWindow(queue, options, channel);
         window.Loaded += (_, _) => offer.WindowIsReady(window);
-        queue.Add(file, action);
+        queue.Add(selection);
         app.Run(window);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ShowHelp() => MessageBox.Show(
-        "Right-click an image, video or presentation in File Explorer and choose Convert.\n\nOn Windows 11, it is under \"Show more options\".",
-        "Context Converter", MessageBoxButton.OK, MessageBoxImage.Information);
+    private static void ShowStart() =>
+        new Application { ThemeMode = ThemeMode.System }.Run(new StartWindow(AppFolders.IsPackaged));
 
     private static void ChangeMenu(Action<RegistryKey> change)
     {

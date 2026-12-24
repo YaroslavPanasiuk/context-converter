@@ -13,7 +13,9 @@ public sealed class PowerPointEngine : ISlideEngine
     private const int AlertsOff = 1, MacrosOff = 3;
     private const int SaveAsPpt = 1, SaveAsPptx = 24;
     private static readonly TimeSpan CancelGrace = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan StuckLimit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(10);
 
     public static bool IsInstalled => Type.GetTypeFromProgID("PowerPoint.Application") is not null;
 
@@ -91,6 +93,8 @@ public sealed class PowerPointEngine : ISlideEngine
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var lastSign = Stopwatch.GetTimestamp();
         var before = Running();
+        bool connected = false, abandoned = false;
+        HashSet<int> ours = [];
         var thread = new Thread(() =>
         {
             try
@@ -102,7 +106,14 @@ public sealed class PowerPointEngine : ISlideEngine
                     Volatile.Write(ref lastSign, Stopwatch.GetTimestamp());
                     progress.Report(p);
                 };
-                done.SetResult(Session<T>(input, before.Count == 0, deck => work(deck, alive)));
+                Action onConnected = () =>
+                {
+                    if (Volatile.Read(ref abandoned)) throw new OperationCanceledException(); // it answered after we gave up
+                    if (before.Count == 0) ours = Running();
+                    Volatile.Write(ref lastSign, Stopwatch.GetTimestamp());
+                    Volatile.Write(ref connected, true);
+                };
+                done.SetResult(Session<T>(input, before.Count == 0, onConnected, deck => work(deck, alive)));
             }
             catch (COMException e) { done.SetException(new ConversionException("PowerPoint couldn't open or convert this file.", e)); }
             catch (Exception e) { done.SetException(e); }
@@ -117,25 +128,36 @@ public sealed class PowerPointEngine : ISlideEngine
             if (ct.IsCancellationRequested)
             {
                 await Task.WhenAny(done.Task, Task.Delay(CancelGrace, CancellationToken.None));
-                if (!done.Task.IsCompleted) EndOurs(before);
+                Volatile.Write(ref abandoned, true);
+                if (done.Task.IsCompleted) await ClosedAsync();
+                else EndOurs(before);
                 ct.ThrowIfCancellationRequested();
             }
-            if (Stopwatch.GetElapsedTime(Volatile.Read(ref lastSign)) > StuckLimit)
+            var isConnected = Volatile.Read(ref connected);
+            if (Stopwatch.GetElapsedTime(Volatile.Read(ref lastSign)) > (isConnected ? StuckLimit : ConnectLimit))
             {
+                Volatile.Write(ref abandoned, true);
                 EndOurs(before);
-                throw new ConversionException("PowerPoint stopped responding while converting this file.");
+                throw new ConversionException(isConnected
+                    ? "PowerPoint stopped responding while converting this file."
+                    : "PowerPoint isn't responding. Close it, then convert this file again.");
             }
         }
+        await ClosedAsync();
         return await done.Task;
+
+        // PowerPoint closes only after the thread that used it has ended.
+        Task ClosedAsync() => Task.Run(() => { if (thread.Join(CloseLimit)) WaitUntilClosed(ours); }, CancellationToken.None);
     }
 
-    private static T Session<T>(string input, bool startedHere, Func<dynamic, T> work)
+    private static T Session<T>(string input, bool startedHere, Action onConnected, Func<dynamic, T> work)
     {
         dynamic app = Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application", throwOnError: true)!)!;
         dynamic? deck = null;
         int alerts = app.DisplayAlerts, security = app.AutomationSecurity;
         try
         {
+            onConnected();
             app.DisplayAlerts = AlertsOff;
             app.AutomationSecurity = MacrosOff;
             deck = app.Presentations.Open(input, True, False, False); // read-only, titled, no window
@@ -164,11 +186,40 @@ public sealed class PowerPointEngine : ISlideEngine
         return [.. Process.GetProcessesByName("POWERPNT").Where(p => p.SessionId == session).Select(p => p.Id)];
     }
 
+    /// <summary>
+    /// PowerPoint goes on closing for a second or two after it was told to quit. The next file could be sent to it
+    /// then, and wait forever for an answer.
+    /// </summary>
+    private static void WaitUntilClosed(HashSet<int> ours)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (ours.Overlaps(Running()))
+        {
+            if (ours.Any(HasWindow)) return; // the user opened something in it meanwhile
+            if (Stopwatch.GetElapsedTime(start) > CloseLimit) { End(ours); return; }
+            Thread.Sleep(50);
+        }
+    }
+
+    private static bool HasWindow(int id)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return process.MainWindowHandle != 0;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; } // it has just closed
+    }
+
     /// <summary>Ends a stuck PowerPoint, but never one that was open before us.</summary>
     private static void EndOurs(HashSet<int> before)
     {
-        if (before.Count > 0) return;
-        foreach (var id in Running())
+        if (before.Count == 0) End(Running());
+    }
+
+    private static void End(IEnumerable<int> ids)
+    {
+        foreach (var id in ids)
         {
             try
             {

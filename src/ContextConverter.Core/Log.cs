@@ -6,8 +6,7 @@ public static class Log
     private const long MaxBytes = 1_000_000;
     private static readonly Lock Gate = new();
 
-    public static string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ContextConverter", "log.txt");
+    public static string FilePath { get; } = Path.Combine(AppFolders.Data, "log.txt");
 
     public static void Write(string text)
     {
