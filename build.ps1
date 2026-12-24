@@ -1,6 +1,7 @@
 # Tests, publishes and packages the app. The installer ends up in artifacts\.
 # Needs the .NET 10 SDK and Inno Setup 6. The first run downloads FFmpeg (about 105 MB).
-param([switch]$SkipTests)
+# -Store also makes the Microsoft Store package, which needs the Visual Studio 2022 C++ tools and the Windows SDK.
+param([switch]$SkipTests, [switch]$Store)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -18,6 +19,7 @@ $iscc = Find-Tool 'Inno Setup 6' @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
 
 & (Join-Path $PSScriptRoot 'tools\get-ffmpeg.ps1')
+if ($Store) { & (Join-Path $PSScriptRoot 'tools\build-menu.ps1') -Dotnet $dotnet } # the tests check it
 
 # The tests are built first, then run while the app is being published.
 if (-not $SkipTests) {
@@ -32,6 +34,10 @@ if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
 Assert-Ok 'Publish'
 if ($tests) { $tests.WaitForExit(); if ($tests.ExitCode -ne 0) { throw 'Tests failed.' } }
 
-& $iscc /Qp "/DAppVersion=$version" "/DSourceDir=$publish" installer\ContextConverter.iss
-Assert-Ok 'Installer'
+# Both only read the published files, so they are made at the same time.
+$setup = Start-Process $iscc "/Q /DAppVersion=$version `"/DSourceDir=$publish`" installer\ContextConverter.iss" -NoNewWindow -PassThru
+$null = $setup.Handle
+if ($Store) { & (Join-Path $PSScriptRoot 'tools\build-package.ps1') -Publish $publish -Version $version }
+$setup.WaitForExit()
+if ($setup.ExitCode -ne 0) { throw 'Installer failed.' }
 Get-Item "artifacts\ContextConverter-$version-setup.exe" | ForEach-Object { "{0}  {1:N1} MB" -f $_.FullName, ($_.Length / 1MB) }
