@@ -1,0 +1,40 @@
+# Microsoft Store version: plan
+
+**Goal:** the same app, also packaged for the Microsoft Store, with "Convert" in the main Windows 11 menu.
+
+**Spec:** [2026-12-24-microsoft-store-design.md](../specs/2026-12-24-microsoft-store-design.md). Work test-first where there is behaviour to test, and commit after each task.
+
+**Limits that apply to every task**
+
+- One list of actions: `ConversionActions`. Nothing else may hold a copy written by hand.
+- The installer version behaves exactly as before.
+- Package version is the app version plus `.0`, x64 only, Windows 10.0.19045 or later.
+- Only the `runFullTrust` permission. If a task seems to need `unvirtualizedResources`, stop and ask the user.
+- Nothing is uploaded, tagged or submitted without the user's yes.
+
+## Tasks
+
+- [ ] **0. Risk test** (throwaway, outside the repository). A rough package around the published 0.5.0 app. Answers: menu in the main Windows 11 menu, submenu inside it, mixed selection, PowerPoint reading working files, LibreOffice running. `Invoke-CommandInDesktopPackage` runs the existing PowerPoint and LibreOffice tests as if they were the Store app. Tasks 2 and 5 depend on the answers.
+- [ ] **1. Whole selections.**
+  - `JobQueue.Add(IReadOnlyList<string> inputs, ActionId action)`: for `Combine`, one job that starts without the settling wait; otherwise one job per file, in order.
+  - `InstanceChannel.Send(string name, ActionId action, IReadOnlyList<string> paths, TimeSpan timeout)`: a count, then the paths.
+  - `Program`: `--action <ActionId> --files-from-input` reads UTF-8 paths, each ended by a zero byte, from standard input. The old form stays.
+  - Tests: 1,000 paths of 250 characters with Ukrainian letters arrive complete and in order; a combined job gets all its files at once; input that ends early or is empty converts nothing and doesn't crash.
+- [ ] **2. Real locations.** `AppFolders` in Core: `IsPackaged`, `Data`, `Temp`. For a packaged app these are `LocalState` and `TempState` in its folder under `%LOCALAPPDATA%\Packages`; otherwise as today. `Log`, `Settings`, the LibreOffice profile and the three `CreateTempSubdirectory` calls use it. The queue's name gets `-Store` when packaged, and `OtherCopiesAreStarting` counts only copies running from the same folder.
+- [ ] **3. LibreOffice message.** When packaged, `LibreOfficeOffer` says that LibreOffice is needed and offers to open `https://www.libreoffice.org/download/` in the browser. The file then fails with "Install LibreOffice, then convert this file again."
+- [ ] **4. Start window.** Replaces `ShowHelp`: how to use the app (wording differs between the two versions and Windows 10 and 11), the file types, the version, and links to the project page, licences and privacy statement. Closes with Escape. Check it in light and dark, and at 200% scaling.
+- [ ] **5. Menu component.** `src/ContextConverter.Menu`, C++, one class implementing `IExplorerCommand`, built with the static runtime. `tools/MenuTable`, a small .NET program, writes its table and the manifest's file types from `ConversionActions`. `Invoke` starts the app and writes the selection to its standard input.
+  - Tests load the built library through COM and compare its entries, order and separators with `ConversionActions` for every file type. Also: an unsupported type hides the menu, an empty selection doesn't crash, and building the menu takes under 20 ms.
+- [ ] **6. Package.** `store/AppxManifest.xml` as a template, icons drawn from `app.ico`'s artwork, and `build.ps1 -Store`, which makes `artifacts/ContextConverter-<version>.msix` from the same published files as the installer. Identity comes from `store/identity.json`, with placeholders until the user has an account.
+- [ ] **7. GitHub build.** Make the package, install it on the clean PC, convert a photo and a video and combine them, remove it, and check that nothing is left. The package is attached to the build but not to the public release, because it can't be installed without Microsoft's signature.
+- [ ] **8. Licence duties.** `tools/get-sources.ps1` fetches the FFmpeg, x264 and x265 sources in the versions the bundled build names, checked by hash, and the release job attaches them.
+- [ ] **9. Project page and listing.** Correct the signing section. Write `store/listing.md`: description that starts with the PowerPoint/LibreOffice requirement, licence terms, privacy link, the reason for full trust, and screenshots of at least 1366 x 768.
+- [ ] **10. Full check** on this PC: everything under "How we know it works" in the spec, including the App Certification Kit. Then version 1.0.0, and hand over to the user.
+
+## Most likely to go wrong for real people
+
+1. Both versions installed: each must convert its own files (task 2).
+2. Selecting hundreds of files (tasks 1 and 5).
+3. Files on network drives, OneDrive or a phone: `Invoke` gets items without a normal path. Skip them, and say so (task 5).
+4. An update from the Store while files are converting (task 10).
+5. PowerPoint already open with the user's own deck (task 0, then task 10).
